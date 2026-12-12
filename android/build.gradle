@@ -1,0 +1,68 @@
+// Modified by Sonar Hub for Android, 2026-12-13. Upstream attribution: NOTICE.
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+
+buildscript {
+    ext {
+        buildToolsVersion = "35.0.0"
+        minSdkVersion = 21
+        compileSdkVersion = 36
+        targetSdkVersion = 29
+
+        ndkVersion = "26.1.10909125"
+        kotlinVersion = "1.9.24" // Or any version above 1.3.x
+        RNNKotlinVersion = kotlinVersion
+
+        // https://github.com/dream-horizon-org/react-native-fast-image/blob/main/docs/app-glide-module.md
+        excludeAppGlideModule = true
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath('com.android.tools.build:gradle:8.6.1')
+        classpath("com.facebook.react:react-native-gradle-plugin")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
+    }
+}
+
+apply plugin: "com.facebook.react.rootproject"
+
+// Only the local-metadata library is adapted. Its upstream checkout stays intact.
+// Never compile old desktop tree UI sources or a redundant pre-API 19 charset shim.
+def metadataLibrary = project(':react-native-local-media-metadata')
+metadataLibrary.pluginManager.withPlugin('com.android.library') {
+    def adapted = metadataLibrary.layout.buildDirectory.dir("generated/sonarMetadata")
+    def adapter = rootProject.file("sonar-metadata/java")
+    def stage = metadataLibrary.tasks.register('prepareSonarMetadata', Sync) {
+        from(metadataLibrary.file('src/main/java')) {
+            include '**/*.java'
+            exclude 'org/jaudiotagger/utils/tree/**', 'org/jaudiotagger/StandardCharsets.java'
+            filteringCharset = 'UTF-8'
+            filter { String line ->
+                def resolved = line.replace('org.jaudiotagger.StandardCharsets', 'java.nio.charset.StandardCharsets')
+                    .replace('org.jaudiotagger.utils.tree.DefaultMutableTreeNode', 'dev.sonar.hub.metadata.AtomNode')
+                    .replace('org.jaudiotagger.utils.tree.DefaultTreeModel', 'dev.sonar.hub.metadata.AtomIndex')
+                    .replace('DefaultMutableTreeNode', 'AtomNode').replace('DefaultTreeModel', 'AtomIndex')
+                if (resolved != line && line.trim().startsWith('import ')) {
+                    return '// Sonar Hub Android: adapted imports for Android SDK / independent atom index, 2026-12-12.\n' + resolved
+                }
+                return resolved
+            }
+        }
+        into adapted
+        doLast {
+            def tree = metadataLibrary.fileTree(adapted.get().asFile) { include '**/*.java' }
+            if (!tree.files.any { it.name == 'Mp4AtomTree.java' } || !tree.files.any { it.name == 'Mp4TagWriter.java' }) {
+                throw new GradleException('Missing expected MP4 metadata consumers')
+            }
+            tree.each { f ->
+                if (f.getText('UTF-8') =~ /(?i)ORACLE PROPRIETARY|org\.jaudiotagger\.(utils\.tree|StandardCharsets)/) {
+                    throw new GradleException('Unexpected legacy metadata source: ' + f.name)
+                }
+            }
+        }
+    }
+    metadataLibrary.android.sourceSets.getByName('main').java.setSrcDirs([adapted.get().asFile, adapter])
+    metadataLibrary.tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn(stage) }
+}

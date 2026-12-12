@@ -1,0 +1,36 @@
+Sonar Hub for Android / 音枢 Android
+Independent modified version, 2026-12-12. Not an official upstream release.
+Android releases: https://github.com/taiblock/SonarHub-Mobile/releases
+
+Based on LX Music Mobile 1.9.4 by lyswhut (落雪无痕) and contributors.
+https://github.com/lyswhut/lx-music-mobile/tree/c7ea485b7c4009fb708c043b4003269ddbe1b54f
+License: Apache License, Version 2.0 (see LICENSE).
+Upstream supplementary project agreement: docs/UPSTREAM-TERMS.md.
+Original authors and contributors retain their respective rights.
+
+Sonar Hub modifications include app branding and Android resources, discovery,
+search, chart filters, recent listening, source-specific playback queues,
+lyrics and comments, playback effects, local settings and source management.
+See docs/CHANGES.md for details. New launcher artwork replaces the previous
+artwork; upstream names in attribution and compatibility code are intentional.
+
+Bundled components:
+- Simplify Chinese, Copyright (c) 2021 Shigma; MIT, see
+  src/utils/simplify-chinese-main/LICENSE.md.
+- React Native Vector Icons by Joel Arvidsson and contributors; wrapper MIT
+  notice at docs/licenses/react-native-vector-icons.txt.
+- Material Design Icons by Pictogrammers and contributors; see
+  https://github.com/Templarian/MaterialDesign/blob/master/LICENSE .
+- Gradle Wrapper 8.8, Apache License 2.0; see LICENSE and the Gradle scripts.
+Other upstream assets and verification limits: docs/THIRD-PARTY.md.
+
+The official Sonar Hub distribution is free and not operated commercially.
+No paid access, advertising, tips or donations. This policy does not change
+the license of the code.
+
+This notice supplies attribution, not additional license conditions.
+
+The MIT local-media bridge uses an adapted Jaudiotagger library, LGPL 2.1 or
+later. The app's Apache-2.0 license does not override component licenses.
+See docs/METADATA.md, the accompanying library source archive and Android
+assets/notices/runtime-components.txt and runtime-licenses.txt for credits.

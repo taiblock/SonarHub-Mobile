@@ -1,0 +1,235 @@
+Sonar Hub Android / 音枢
+Runtime component and notice index
+==================================
+Build inputs for the ARM64 release, not a claim that every declared input survives R8.
+The app's LICENSE.txt is Apache-2.0; this does not relicense third-party works.
+Read NOTICE.txt and UPSTREAM-TERMS.txt as well as the component notices.
+The index groups identical license texts; each [Lnnn] in runtime-licenses.txt lists its sources.
+The local-media wrapper itself is MIT; its adapted Jaudiotagger subtree is separately
+licensed under LGPL 2.1 or later. No terms of this application restrict modification
+for the user's own use or reverse engineering for debugging those modifications.
+The app source, build instructions, and matching library sources are to accompany
+each binary release. The companion archive SonarHub-Mobile-Corresponding-Source.zip
+contains the adapted tag reader, juniversalchardet sources (MPL 1.1), and the
+corresponding Public Suffix List rules from OkHttp (MPL 2.0). See its README.
+Project and release location: https://github.com/taiblock/SonarHub-Mobile/releases
+No user-imported audio script, credentials or personal data are part of this inventory.
+
+Metro JavaScript bundle inputs (49 packages)
+--------------------------------------------
+npm: @babel/runtime@7.29.7 | MIT | L005
+npm: @react-native-async-storage/async-storage@2.1.2 | MIT | L008
+npm: @react-native-clipboard/clipboard@1.16.3 | MIT | L008
+npm: @react-native-community/slider@4.5.7 | MIT | L027
+npm: @react-native/assets-registry@0.73.1 | MIT | L046
+npm: @react-native/js-polyfills@0.74.89 | MIT | L046
+npm: @react-native/normalize-colors@0.73.2 | MIT | L046
+npm: @react-native/virtualized-lists@0.73.4 | MIT | L046
+npm: abort-controller@3.0.0 | MIT | L047
+npm: base-64@0.1.0 | MIT (LICENSE-MIT.txt) | L007
+npm: base64-js@1.5.1 | MIT | L022
+npm: buffer@5.7.1 | MIT | L002
+npm: deprecated-react-native-prop-types@5.0.0 | MIT | L046
+npm: event-target-shim@5.0.1 | MIT | L031
+npm: he@1.2.0 | MIT | L013
+npm: hoist-non-react-statics@3.3.2 | BSD-3-Clause | L052
+npm: ieee754@1.2.1 | BSD-3-Clause | L006
+npm: invariant@2.2.4 | MIT | L053
+npm: lodash@4.18.1 | MIT | L054
+npm: lrc-file-parser@2.5.0 | MIT | L032
+npm: memoize-one@5.2.1 | MIT | L037
+npm: message2call@0.1.3 | MIT | L032
+npm: metro-runtime@0.80.12 | MIT | L046
+npm: nullthrows@1.1.1 | MIT | L048
+npm: pako@2.2.0 | (MIT AND Zlib) | L035
+npm: promise@8.3.0 | MIT | L023
+npm: prop-types@15.8.1 | MIT | L053
+npm: react-is@16.13.1 | MIT | L017
+npm: react-lifecycles-compat@2.0.0 | MIT | L010
+npm: react-native-background-timer@2.4.1 | MIT | L041
+npm: react-native-exception-handler@2.10.10 | MIT | L024
+npm: react-native-file-system@0.1.0 | MIT | L011
+npm: react-native-fs@2.20.0 | MIT | L050
+npm: react-native-local-media-metadata@0.1.0 | MIT | L011
+npm: react-native-navigation@7.39.2 | MIT | L040
+npm: react-native-pager-view@6.7.1 | MIT | L003
+npm: react-native-quick-base64@2.2.2 | MIT | L039
+npm: react-native-quick-md5@3.0.9 | MIT | L039
+npm: react-native-track-player@2.1.2 | Apache-2.0 | L042
+npm: react-native-vector-icons@10.2.0 | MIT | L001
+npm: react-native@0.73.11 | MIT | L046
+npm: react@18.2.0 | MIT | L017
+npm: regenerator-runtime@0.13.11 | MIT | L016
+npm: scheduler@0.24.0-canary-efb381bbf-20230505 | MIT | L046
+npm: spark-md5@3.0.2 | (WTFPL OR MIT) | L033
+npm: stacktrace-parser@0.1.11 | MIT | L051
+npm: tslib@1.9.3 | Apache-2.0 | L036
+npm: utf8@3.0.0 | MIT | L013
+npm: whatwg-fetch@3.6.20 | MIT | L043
+
+React Native autolinked Android components (14; package licenses above)
+-----------------------------------------------------------------------
+@react-native-async-storage/async-storage
+react-native-background-timer
+@react-native-clipboard/clipboard
+@react-native-community/slider
+react-native-exception-handler
+react-native-file-system
+react-native-fs
+react-native-local-media-metadata
+react-native-navigation
+react-native-pager-view
+react-native-quick-base64
+react-native-quick-md5
+react-native-track-player
+react-native-vector-icons
+
+Gradle releaseRuntimeClasspath (126 coordinates, including metadata-only nodes)
+------------------------------------------------------------------------------
+androidx.activity:activity:1.6.0 | The Apache Software License, Version 2.0 | L042
+androidx.annotation:annotation-experimental:1.4.1 | The Apache Software License, Version 2.0 | L042
+androidx.annotation:annotation-jvm:1.8.1 | The Apache Software License, Version 2.0 | L042
+androidx.annotation:annotation:1.8.1 | The Apache Software License, Version 2.0 | L042 | pom/variant metadata only
+androidx.appcompat:appcompat-resources:1.6.1 | The Apache Software License, Version 2.0 | L042
+androidx.appcompat:appcompat:1.6.1 | The Apache Software License, Version 2.0 | L042
+androidx.arch.core:core-common:2.2.0 | The Apache Software License, Version 2.0 | L042
+androidx.arch.core:core-runtime:2.2.0 | The Apache Software License, Version 2.0 | L042
+androidx.asynclayoutinflater:asynclayoutinflater:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.autofill:autofill:1.1.0 | The Apache Software License, Version 2.0 | L042
+androidx.cardview:cardview:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.collection:collection-jvm:1.4.2 | The Apache Software License, Version 2.0 | L042
+androidx.collection:collection:1.4.2 | The Apache Software License, Version 2.0 | L042 | pom/variant metadata only
+androidx.concurrent:concurrent-futures:1.1.0 | The Apache Software License, Version 2.0 | L042
+androidx.constraintlayout:constraintlayout-solver:2.0.4 | The Apache Software License, Version 2.0 | L042
+androidx.constraintlayout:constraintlayout:2.0.4 | The Apache Software License, Version 2.0 | L042
+androidx.coordinatorlayout:coordinatorlayout:1.1.0 | The Apache Software License, Version 2.0 | L042
+androidx.core:core-ktx:1.16.0 | The Apache Software License, Version 2.0 | L042
+androidx.core:core-viewtree:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.core:core:1.16.0 | The Apache Software License, Version 2.0 | L042
+androidx.cursoradapter:cursoradapter:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.customview:customview-poolingcontainer:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.customview:customview:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.documentfile:documentfile:1.1.0 | The Apache Software License, Version 2.0 | L042
+androidx.drawerlayout:drawerlayout:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.emoji2:emoji2-views-helper:1.2.0 | The Apache Software License, Version 2.0 | L042
+androidx.emoji2:emoji2:1.2.0 | The Apache Software License, Version 2.0 | L042
+androidx.exifinterface:exifinterface:1.3.6 | The Apache Software License, Version 2.0 | L042
+androidx.fragment:fragment:1.3.6 | The Apache Software License, Version 2.0 | L042
+androidx.interpolator:interpolator:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.legacy:legacy-support-core-ui:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.legacy:legacy-support-core-utils:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.legacy:legacy-support-v4:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.lifecycle:lifecycle-common:2.6.2 | The Apache Software License, Version 2.0 | L042
+androidx.lifecycle:lifecycle-livedata-core:2.6.2 | The Apache Software License, Version 2.0 | L042
+androidx.lifecycle:lifecycle-livedata:2.6.2 | The Apache Software License, Version 2.0 | L042
+androidx.lifecycle:lifecycle-process:2.6.2 | The Apache Software License, Version 2.0 | L042
+androidx.lifecycle:lifecycle-runtime:2.6.2 | The Apache Software License, Version 2.0 | L042
+androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2 | The Apache Software License, Version 2.0 | L042
+androidx.lifecycle:lifecycle-viewmodel:2.6.2 | The Apache Software License, Version 2.0 | L042
+androidx.loader:loader:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.localbroadcastmanager:localbroadcastmanager:1.1.0 | The Apache Software License, Version 2.0 | L042
+androidx.media3:media3-common:1.8.0 | The Apache Software License, Version 2.0 | L042
+androidx.media3:media3-container:1.8.0 | The Apache Software License, Version 2.0 | L042
+androidx.media3:media3-database:1.8.0 | The Apache Software License, Version 2.0 | L042
+androidx.media3:media3-datasource:1.8.0 | The Apache Software License, Version 2.0 | L042
+androidx.media3:media3-decoder:1.8.0 | The Apache Software License, Version 2.0 | L042
+androidx.media3:media3-exoplayer:1.8.0 | The Apache Software License, Version 2.0 | L042
+androidx.media3:media3-extractor:1.8.0 | The Apache Software License, Version 2.0 | L042
+androidx.media:media:1.7.0 | The Apache Software License, Version 2.0 | L042
+androidx.print:print:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.profileinstaller:profileinstaller:1.3.0 | The Apache Software License, Version 2.0 | L042
+androidx.recyclerview:recyclerview:1.3.1 | The Apache Software License, Version 2.0 | L042
+androidx.resourceinspection:resourceinspection-annotation:1.0.1 | The Apache Software License, Version 2.0 | L042
+androidx.room:room-common:2.4.3 | The Apache Software License, Version 2.0 | L042
+androidx.room:room-ktx:2.4.3 | The Apache Software License, Version 2.0 | L042
+androidx.room:room-runtime:2.4.3 | The Apache Software License, Version 2.0 | L042
+androidx.savedstate:savedstate:1.2.1 | The Apache Software License, Version 2.0 | L042
+androidx.slidingpanelayout:slidingpanelayout:1.0.0 | The Apache Software License, Version 2.0 | L042
+androidx.sqlite:sqlite-framework:2.2.0 | The Apache Software License, Version 2.0 | L042
+androidx.sqlite:sqlite:2.2.0 | The Apache Software License, Version 2.0 | L042
+androidx.startup:startup-runtime:1.1.1 | The Apache Software License, Version 2.0 | L042
+androidx.swiperefreshlayout:swiperefreshlayout:1.1.0 | The Apache Software License, Version 2.0 | L042
+androidx.tracing:tracing:1.2.0 | The Apache Software License, Version 2.0 | L042
+androidx.transition:transition:1.2.0 | The Apache Software License, Version 2.0 | L042
+androidx.vectordrawable:vectordrawable-animated:1.1.0 | The Apache Software License, Version 2.0 | L042
+androidx.vectordrawable:vectordrawable:1.1.0 | The Apache Software License, Version 2.0 | L042
+androidx.versionedparcelable:versionedparcelable:1.1.1 | The Apache Software License, Version 2.0 | L042
+androidx.viewpager2:viewpager2:1.1.0 | The Apache Software License, Version 2.0 | L042
+androidx.viewpager:viewpager:1.0.0 | The Apache Software License, Version 2.0 | L042
+com.facebook.fbjni:fbjni:0.5.1 | APACHE-2 | L042
+com.facebook.fresco:drawee:3.1.3 | MIT | L046
+com.facebook.fresco:fbcore:3.1.3 | MIT | L046
+com.facebook.fresco:fresco:3.1.3 | MIT | L046
+com.facebook.fresco:imagepipeline-base:3.1.3 | MIT | L046
+com.facebook.fresco:imagepipeline-native:3.1.3 | MIT | L046
+com.facebook.fresco:imagepipeline-okhttp3:3.1.3 | MIT | L046
+com.facebook.fresco:imagepipeline:3.1.3 | MIT | L046
+com.facebook.fresco:memory-type-ashmem:3.1.3 | MIT | L046
+com.facebook.fresco:memory-type-java:3.1.3 | MIT | L046
+com.facebook.fresco:memory-type-native:3.1.3 | MIT | L046
+com.facebook.fresco:middleware:3.1.3 | MIT | L046
+com.facebook.fresco:nativeimagefilters:3.1.3 | MIT | L046
+com.facebook.fresco:nativeimagetranscoder:3.1.3 | MIT | L046
+com.facebook.fresco:soloader:3.1.3 | MIT | L046
+com.facebook.fresco:ui-common:3.1.3 | MIT | L046
+com.facebook.infer.annotation:infer-annotation:0.18.0 | MIT license | L017
+com.facebook.react:flipper-integration:0.73.11 | MIT License | L046
+com.facebook.react:hermes-android:0.73.11 | MIT License | L046
+com.facebook.react:react-android:0.73.11 | MIT License | L046
+com.facebook.soloader:annotation:0.10.5 | Apache-2 | L042
+com.facebook.soloader:nativeloader:0.10.5 | Apache-2 | L042
+com.facebook.soloader:soloader:0.10.5 | Apache-2 | L042
+com.facebook.yoga:proguard-annotations:1.19.0 | MIT License | L017
+com.github.albfernandez:juniversalchardet:2.5.0 | MPL-1.1 | L025
+com.github.bumptech.glide:annotations:4.15.1 | Simplified BSD License / The Apache Software License, Version 2.0 | L018
+com.github.bumptech.glide:disklrucache:4.15.1 | Simplified BSD License / The Apache Software License, Version 2.0 | L018
+com.github.bumptech.glide:gifdecoder:4.15.1 | Simplified BSD License / The Apache Software License, Version 2.0 | L018
+com.github.bumptech.glide:glide:4.15.1 | Simplified BSD License / The Apache Software License, Version 2.0 | L018
+com.github.clans:fab:1.6.4 | The Apache Software License, Version 2.0 | L042
+com.github.wix-playground:ahbottomnavigation:3.3.0 | The Apache Software License, Version 2.0 | L049
+com.github.wix-playground:reflow-animator:1.0.6 | Apache-2.0 (project or parent POM) | L049
+com.google.android.material:material:1.2.0-alpha03 | The Apache Software License, Version 2.0 | L042
+com.google.code.findbugs:jsr305:3.0.2 | The Apache Software License, Version 2.0 | L042
+com.google.guava:failureaccess:1.0.2 | Apache-2.0 (project or parent POM) | L045
+com.google.guava:guava:33.3.1-android | Apache-2.0 (project or parent POM) | L045
+com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava | Apache-2.0 (project or parent POM) | L045
+com.parse.bolts:bolts-tasks:1.4.0 | BSD License | L034
+com.squareup.okhttp3:okhttp-urlconnection:4.9.2 | The Apache Software License, Version 2.0 | L042
+com.squareup.okhttp3:okhttp:4.9.2 | The Apache Software License, Version 2.0 | L042
+com.squareup.okio:okio:2.9.0 | The Apache Software License, Version 2.0 | L042
+javax.inject:javax.inject:1 | The Apache Software License, Version 2.0 | L042
+org.jetbrains.kotlin:kotlin-annotations-jvm:1.3.72 | The Apache License, Version 2.0 | L042
+org.jetbrains.kotlin:kotlin-bom:1.8.0 | The Apache Software License, Version 2.0 | L042 | pom/variant metadata only
+org.jetbrains.kotlin:kotlin-stdlib-common:1.9.24 | The Apache License, Version 2.0 | L042 | pom/variant metadata only
+org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.24 | The Apache License, Version 2.0 | L042
+org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.24 | The Apache License, Version 2.0 | L042
+org.jetbrains.kotlin:kotlin-stdlib:1.9.24 | The Apache License, Version 2.0 | L042
+org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0 | The Apache Software License, Version 2.0 | L042
+org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.8.0 | The Apache Software License, Version 2.0 | L042 | pom/variant metadata only
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0 | The Apache Software License, Version 2.0 | L042
+org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0 | The Apache Software License, Version 2.0 | L042 | pom/variant metadata only
+org.jetbrains:annotations:23.0.0 | The Apache Software License, Version 2.0 | L042
+org.jspecify:jspecify:1.0.0 | The Apache License, Version 2.0 | L042
+wang.harlon.quickjs:wrapper-android:2.4.0 | The Apache License, Version 2.0 | L042
+wang.harlon.quickjs:wrapper-java:2.4.0 | The Apache License, Version 2.0 | L042
+
+Other license and credit entries
+--------------------------------
+L004 | React Native 0.73.11 native dependency declaration: glog 0.3.5
+L009 | React Native 0.73.11 native dependency declaration: Folly 2022.05.16.00
+L012 | Pictogrammers Material Design Icons (MaterialCommunityIcons.ttf from react-native-vector-icons 10.2.0)
+L014 | Native MD5 implementation via react-native-quick-md5, derived from the RSA Data Security, Inc. MD5 Message-Digest Algorithm
+L015 | React Native 0.73.11 native dependency declaration: double-conversion 1.1.6
+L019 | LLVM libc++ license including LLVM Exceptions (llvmorg-17.0.2, Android C++ runtime)
+L020 | Jaudiotagger Android 2.2.6 fork (LGPL 2.1 or later; full library license text for v2.1)
+L021 | QuickJS JavaScript engine, native/quickjs at c46516996da53eaf2f9aca516264870e25719d76 (HarlonWang/quickjs-wrapper 2.4.0)
+L026 | Mozilla Public License 2.0 for the Public Suffix List data in OkHttp 4.9.2
+L028 | From androidx.core:core-ktx:1.16.0 / META-INF/androidx/core/core-ktx/LICENSE.txt
+L028 | From androidx.core:core-viewtree:1.0.0 / META-INF/androidx/core/core-viewtree/LICENSE.txt
+L028 | From androidx.core:core:1.16.0 / META-INF/androidx/core/core/LICENSE.txt
+L028 | From androidx.documentfile:documentfile:1.1.0 / META-INF/androidx/documentfile/documentfile/LICENSE.txt
+L029 | React Native 0.73.11 native dependency declaration: fmt 6.2.1
+L030 | From com.squareup.okhttp3:okhttp:4.9.2 / okhttp3/internal/publicsuffix/NOTICE
+L038 | Native Base64 implementation, René Nyffenegger via react-native-quick-base64
+L044 | React Native 0.73.11 native dependency declaration: Boost 1.83.0
+L055 | React Native 0.73.11 native dependency declaration: libevent 2.1.12
