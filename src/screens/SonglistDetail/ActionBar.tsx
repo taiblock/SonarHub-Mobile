@@ -1,5 +1,6 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
 import { memo } from 'react'
+import { startInOrder } from '@/core/collectionOrder'
 import { View } from 'react-native'
 import Button from '@/components/common/Button'
 
@@ -25,8 +26,8 @@ export default memo(() => {
 
   const handlePlayAll = () => {
     const detail = songlistState.listDetailInfo
-    if (detail.id !== info.id || detail.source !== info.source || !detail.list.length) return
-    void handlePlay(info.id, info.source, detail.list)
+    const shown = detail.id === info.id && detail.source === info.source ? detail.list : undefined
+    startInOrder(() => handlePlay(info.id, info.source, shown))
   }
 
   const handleCollection = () => {
@@ -40,7 +41,7 @@ export default memo(() => {
         <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('collect_songlist')}</Text>
       </Button>
       <Button onPress={handlePlayAll} style={styles.controlBtn}>
-        <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('play_all')}</Text>
+        <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('play_list_order')}</Text>
       </Button>
       <Button onPress={back} style={styles.controlBtn}>
         <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('back')}</Text>

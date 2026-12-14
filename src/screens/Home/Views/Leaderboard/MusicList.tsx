@@ -4,6 +4,9 @@ import OnlineList, { type OnlineListType, type OnlineListProps } from '@/compone
 import { getListDetail, setListDetail, setListDetailInfo } from '@/core/leaderboard'
 import boardState from '@/store/leaderboard/state'
 import { handlePlay } from './listAction'
+import Button from '@/components/common/Button'
+import Text from '@/components/common/Text'
+import { startInOrder } from '@/core/collectionOrder'
 
 // export type MusicListProps = Pick<OnlineListProps,
 // 'onLoadMore'
@@ -61,7 +64,7 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
 
   const handlePlayList: OnlineListProps['onPlayList'] = (index, item) => {
     const listDetailInfo = boardState.listDetailInfo
-    if (listDetailInfo.list[index] !== item) return
+    if (listDetailInfo.list[index]?.id !== item.id || listDetailInfo.list[index]?.source !== item.source) return
     void handlePlay(listDetailInfo.id, listDetailInfo.list, index)
   }
   const handleRefresh: OnlineListProps['onRefresh'] = () => {
@@ -100,6 +103,10 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
     onPlayList={handlePlayList}
     onRefresh={handleRefresh}
     onLoadMore={handleLoadMore}
+    ListHeaderComponent={<Button style={{ paddingVertical: 8 }} onPress={() => {
+      const { id, list } = boardState.listDetailInfo
+      if (id) startInOrder(() => handlePlay(id, list))
+    }}><Text style={{ textAlign: 'center' }}>{global.i18n.t('play_list_order')}</Text></Button>}
     checkHomePagerIdle
     rowType='medium'
    />

@@ -1,6 +1,10 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { TouchableOpacity } from 'react-native'
+import { playList } from '@/core/player/player'
+import { getListMusicSync } from '@/utils/listManage'
+import { startInOrder } from '@/core/collectionOrder'
+import { toast } from '@/utils/tools'
 
 import { Icon } from '@/components/common/Icon'
 import { BorderWidths } from '@/theme'
@@ -66,6 +70,12 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
       <Icon style={styles.currentListIcon} color={theme['c-button-font']} name="chevron-right" size={12} />
       { fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null }
       <Text size={density.fontSize} style={styles.currentListText} numberOfLines={1} color={theme['c-button-font']}>{currentListName}</Text>
+      {visibleBar && <TouchableOpacity onPress={() => {
+        if (fetching || !getListMusicSync(currentListId)?.length) { toast(global.i18n.t('list_error')); return }
+        startInOrder(() => playList(currentListId, 0))
+      }} style={{ paddingHorizontal: 6, paddingVertical: 8 }}>
+        <Text size={12} color={theme['c-button-font']}>{global.i18n.t('play_list_order')}</Text>
+      </TouchableOpacity>}
       <TouchableOpacity style={styles.currentListBtns} onPress={onShowSearchBar}>
         <Icon color={theme['c-button-font']} name="search-2" />
       </TouchableOpacity>

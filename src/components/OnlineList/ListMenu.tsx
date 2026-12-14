@@ -3,6 +3,7 @@ import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import { useI18n } from '@/lang'
 import Menu, { type Menus, type MenuType, type Position } from '@/components/common/Menu'
 import { canPlayAlbum, playAlbum } from '@/core/albumQueue'
+import { startInOrder } from '@/core/collectionOrder'
 import { hasDislike } from '@/core/dislikeList'
 import { hasMusicUrlByMusic } from '@/utils/data'
 
@@ -89,7 +90,7 @@ export default forwardRef<ListMenuType, ListMenuProps>((props: ListMenuProps, re
         props.onPlay(selectInfo)
         break
       case 'album':
-        void playAlbum(selectInfo.musicInfo)
+        startInOrder(() => playAlbum(selectInfo.musicInfo))
         break
       case 'playLater':
         props.onPlayLater(selectInfo)

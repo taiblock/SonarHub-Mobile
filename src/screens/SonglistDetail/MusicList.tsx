@@ -71,7 +71,7 @@ export default forwardRef<MusicListType, MusicListProps>(({ componentId }, ref) 
 
   const handlePlayList: OnlineListProps['onPlayList'] = (index, item) => {
     const listDetailInfo = songlistState.listDetailInfo
-    if (listDetailInfo.list[index] !== item) return
+    if (listDetailInfo.list[index]?.id !== item.id || listDetailInfo.list[index]?.source !== item.source) return
     void handlePlay(listDetailInfo.id, listDetailInfo.source, listDetailInfo.list, index)
   }
   const handleRefresh: OnlineListProps['onRefresh'] = () => {
