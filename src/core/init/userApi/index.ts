@@ -19,27 +19,32 @@ export default async(setting: LX.AppSetting) => {
     target.abort()
   }
   const sendScriptRequest = (requestKey: string, url: string, options: RequestParams['options']) => {
+    const init = global.lx.apiInitPromise[0]
     let req = fetchData(url, options)
+    const current = () => init === global.lx.apiInitPromise[0] && scriptRequestMap.get(requestKey) === req
     req.request.then(response => {
-      // console.log(response)
+      if (!current()) return
       sendAction('response', {
         error: null,
         requestKey,
         response,
       })
     }).catch(err => {
+      if (!current()) return
       sendAction('response', {
         error: err.message,
         requestKey,
         response: null,
       })
     }).finally(() => {
-      scriptRequestMap.delete(requestKey)
+      if (scriptRequestMap.get(requestKey) === req) scriptRequestMap.delete(requestKey)
     })
     scriptRequestMap.set(requestKey, req)
   }
   const sendUserApiRequest = async(data: LX.UserApi.UserApiRequestParams) => {
+    const init = global.lx.apiInitPromise[0]
     const handleApiUpdate = () => {
+      if (init === global.lx.apiInitPromise[0]) return
       const target = userApiRequestMap.get(data.requestKey)
       if (!target) return
       userApiRequestMap.delete(data.requestKey)
@@ -74,8 +79,8 @@ export default async(setting: LX.AppSetting) => {
   }
   const handleStateChange = ({ status, errorMessage, info }: InitParams) => {
     // console.log(status, message, info)
+    if (!info || info.id !== settingState.setting['common.apiSource'] || global.lx.apiInitPromise[1]) return
     setUserApiStatus(status, errorMessage)
-    if (!info || info.id !== settingState.setting['common.apiSource']) return
     if (status) {
       if (info.sources) {
         let apis: any = {}

@@ -39,7 +39,11 @@ export interface ListType {
   selectAll: (isAll: boolean) => void
   getSelectedList: () => LX.Music.MusicInfoOnline[]
   getList: () => LX.Music.MusicInfoOnline[]
-  setStatus: (val: Status) => void
+  setStatus: (val: Status, feedback?: ListFeedback) => void
+}
+export interface ListFeedback {
+  key: 'chart_empty_retry' | ReturnType<typeof import('@/core/leaderboard').chartMessageKey>
+  atTop?: boolean
 }
 export type Status = 'loading' | 'refreshing' | 'end' | 'empty' | 'error' | 'idle'
 
@@ -68,6 +72,7 @@ const List = forwardRef<ListType, ListProps>(({
   const selectedListRef = useRef<LX.Music.MusicInfoOnline[]>([])
   const [visibleMultiSelect, setVisibleMultiSelect] = useState(false)
   const [status, setStatus] = useState<Status>('idle')
+  const [feedback, setFeedback] = useState<ListFeedback>()
   const rowInfo = useRef(getRowInfo(rowType))
   const isShowAlbumName = useSettingValue('list.isShowAlbumName')
   const isShowInterval = useSettingValue('list.isShowInterval')
@@ -107,7 +112,8 @@ const List = forwardRef<ListType, ListProps>(({
     getList() {
       return currentList
     },
-    setStatus(val) {
+    setStatus(val, message) {
+      setFeedback(message)
       setStatus(val)
     },
   }))
@@ -202,6 +208,7 @@ const List = forwardRef<ListType, ListProps>(({
       onRefresh={onRefresh} />
   ), [status, onRefresh, theme])
   const footerComponent = useMemo(() => {
+    if (feedback?.atTop) return null
     let label: FooterLabel
     switch (status) {
       case 'refreshing': return null
@@ -223,10 +230,10 @@ const List = forwardRef<ListType, ListProps>(({
     }
     return (
       <View style={{ width: '100%', paddingBottom: visibleMultiSelect ? MULTI_SELECT_BAR_HEIGHT : 0 }} >
-        <Footer label={label} onLoadMore={onLoadMore} />
+        <Footer label={feedback?.key ?? label} onLoadMore={onLoadMore} />
       </View>
     )
-  }, [onLoadMore, status, visibleMultiSelect])
+  }, [onLoadMore, status, visibleMultiSelect, feedback])
 
   return (
     <FlatList
@@ -248,29 +255,27 @@ const List = forwardRef<ListType, ListProps>(({
       onEndReachedThreshold={0.5}
       onEndReached={handleLoadMore}
       progressViewOffset={progressViewOffset}
-      ListHeaderComponent={ListHeaderComponent}
+      ListHeaderComponent={feedback?.atTop ? <Footer label={feedback.key} onLoadMore={onLoadMore} /> : ListHeaderComponent}
       refreshControl={refreshControl}
       ListFooterComponent={footerComponent}
     />
   )
 })
 
-type FooterLabel = 'list_loading' | 'list_end' | 'search_no_matches' | 'list_error' | null
+type FooterLabel = ListFeedback['key'] | 'list_loading' | 'list_end' | 'search_no_matches' | 'list_error' | null
 const Footer = ({ label, onLoadMore }: {
   label: FooterLabel
   onLoadMore: () => void
 }) => {
   const theme = useTheme()
   const t = useI18n()
-  const handlePress = () => {
-    if (label != 'list_error') return
-    onLoadMore()
-  }
+  const retryable = label === 'list_error' || label?.startsWith('chart_')
   return (
     label
       ? (
           <View>
-            <Text onPress={handlePress} style={styles.footer} color={theme['c-font-label']}>{t(label)}</Text>
+            <Text accessibilityRole={retryable ? 'button' : 'text'} onPress={retryable ? onLoadMore : undefined}
+              style={[styles.footer, retryable && styles.retry]} color={theme[retryable ? 'c-primary' : 'c-font-label']}>{t(label)}</Text>
           </View>
         )
       : null
@@ -284,6 +289,11 @@ const styles = createStyle({
   list: {
     flexGrow: 1,
     flexShrink: 1,
+  },
+  retry: {
+    minHeight: 48,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
   },
   footer: {
     textAlign: 'center',

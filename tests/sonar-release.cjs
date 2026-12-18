@@ -28,7 +28,7 @@ test('Android identity, localization and agreement remain distinct from upstream
     }
     assert(labels.play_source_album && labels.play_detail_queue)
   }
-  assert.match(read('src/navigation/components/PactModal.tsx'), /上游项目协议/)
+  assert.match(read('src/navigation/components/PactModal.tsx'), /UPSTREAM_TERMS/)
   for (const file of ['src/core/init/index.ts', 'src/navigation/components/PactModal.tsx', 'src/navigation/registerScreens.tsx', 'src/screens/Home/Views/Setting/settings/Version.tsx']) {
     assert.doesNotMatch(read(file), /checkUpdate|downloadUpdate|VersionModal/)
   }
@@ -97,7 +97,7 @@ test('legacy, adaptive and monochrome icons have valid size and resource referen
       assert.equal(xml.includes('@drawable/ic_launcher_mono'), sdk === 33)
     }
   }
-  assert.match(read(res + 'drawable/ic_launcher_foreground.xml'), /#77E3CB/)
+  assert.match(read(res + 'drawable/ic_launcher_foreground.xml'), /@drawable\/sonar_launcher_art/)
   assert.match(read(res + 'drawable/ic_launcher_mono.xml'), /#FFFFFF/)
 })
 

@@ -1,5 +1,7 @@
-// Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
+// Modified by Sonar Hub for Android, 2026-12-16. Upstream attribution: NOTICE.
 import { getData, saveData, getAllKeys, removeDataMultiple, saveDataMultiple, removeData, getDataMultiple } from '@/plugins/storage'
+import settingState from '@/store/setting/state'
+import { cacheOwner, readCachedUrl } from '@/core/music/urlCacheOwner'
 import { DEFAULT_SETTING, LIST_IDS, storageDataPrefix, type NAV_ID_Type } from '@/config/constant'
 import { throttle } from './common'
 // import { gzip, ungzip } from '@/utils/nativeModules/gzip'
@@ -93,12 +95,10 @@ export const removeListPosition = async(id: string) => {
 }
 export const overwriteListPosition = async(ids: string[]) => {
   await initPosition()
-  const removedIds = []
+  const retained = new Set(ids)
   for (const id of Object.keys(listPosition)) {
-    if (ids.includes(id)) continue
-    removedIds.push(id)
+    if (!retained.has(id)) delete listPosition[id]
   }
-  for (const id of removedIds) delete listPosition[id]
   saveListPositionThrottle()
 }
 
@@ -157,12 +157,10 @@ export const removeListUpdateInfo = async(id: string) => {
 }
 export const overwriteListUpdateInfo = async(ids: string[]) => {
   await initListUpdateInfo()
-  const removedIds = []
+  const retained = new Set(ids)
   for (const id of Object.keys(listUpdateInfo)) {
-    if (ids.includes(id)) continue
-    removedIds.push(id)
+    if (!retained.has(id)) delete listUpdateInfo[id]
   }
-  for (const id of removedIds) delete listUpdateInfo[id]
   saveListUpdateInfoThrottle()
 }
 
@@ -349,8 +347,21 @@ export const hasMusicUrlByMusic = async(musicInfo: LX.Music.MusicInfo) => {
 export const clearMusicUrlByMusic = async(musicInfo: LX.Music.MusicInfo) => {
   await removeDataMultiple(qualitys.map(q => `${storageDataPrefix.musicUrl}${musicInfo.id}_${q}`))
 }
-export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality) => getData<string>(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`).then((url) => url ?? '')
-export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string) => saveData(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`, url)
+export const musicUrlOwner = () => {
+  const id = settingState.setting['common.apiSource']
+  const record = userApis.find(item => item.id === id)
+  return cacheOwner(id, record?.privateRevision?.blob, record?.urlRevision)
+}
+
+export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality) => {
+  const owner = musicUrlOwner()
+  const entry = await getData<unknown>(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`).catch(() => null)
+  return owner === musicUrlOwner() ? readCachedUrl(entry, owner) : ''
+}
+export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string, owner: string) => {
+  if (!url || owner !== musicUrlOwner()) return
+  await saveData(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`, { owner, url }).catch(() => {})
+}
 export const clearMusicUrl = async(keys?: string[]) => {
   if (!keys) keys = (await getAllKeys()).filter(key => key.startsWith(storageDataPrefix.musicUrl))
   await removeDataMultiple(keys)
@@ -503,9 +514,10 @@ export const removeSyncHostHistory = async(index: number) => {
   await saveData(syncHostHistoryPrefix, syncHostHistory)
 }
 
-let userApis: LX.UserApi.UserApiInfo[] = []
+type StoredApi = LX.UserApi.UserApiInfo & { privateRevision?: { blob?: string }, urlRevision?: number }
+let userApis: StoredApi[] = []
 export const getUserApiList = async(): Promise<LX.UserApi.UserApiInfo[]> => {
-  userApis = await getData<LX.UserApi.UserApiInfo[]>(userApiPrefix) ?? []
+  userApis = await getData<StoredApi[]>(userApiPrefix) ?? []
 
   // 移除 1.7.1 及之前版本的脚本数据被意外存储到列表中的问题
   let updated = false
@@ -586,7 +598,7 @@ export const updateUserApiScript = (id: string, script: string) => writeUserApi(
   if (index < 0) throw new Error('音源不存在，请重新导入')
   const info = matchInfo(result[0])
   info.name ||= userApis[index].name
-  const updated = userApis.map((api, i) => i === index ? { ...api, ...info } : api)
+  const updated = userApis.map((api, i) => i === index ? { ...api, ...info, urlRevision: (api.urlRevision ?? 0) + 1 } : api)
   await saveDataMultiple([[userApiPrefix, updated], [`${userApiPrefix}${id}`, script]])
   userApis = updated
   return [...userApis]

@@ -1,10 +1,9 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
-import { TouchableOpacity } from 'react-native'
-import { playList } from '@/core/player/player'
+import { TouchableOpacity, View } from 'react-native'
+import { playLocalCollection } from '@/core/discoveryPlayback'
 import { getListMusicSync } from '@/utils/listManage'
-import { startInOrder } from '@/core/collectionOrder'
-import { toast } from '@/utils/tools'
+import CollectionPlayControl from '@/components/common/CollectionPlayControl'
 
 import { Icon } from '@/components/common/Icon'
 import { BorderWidths } from '@/theme'
@@ -66,20 +65,19 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
   }, [])
 
   return (
-    <TouchableOpacity onPress={showList} onLongPress={onScrollToTop} style={{ ...styles.currentList, opacity: visibleBar ? 1 : 0, borderBottomColor: theme['c-border-background'] }}>
-      <Icon style={styles.currentListIcon} color={theme['c-button-font']} name="chevron-right" size={12} />
-      { fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null }
-      <Text size={density.fontSize} style={styles.currentListText} numberOfLines={1} color={theme['c-button-font']}>{currentListName}</Text>
-      {visibleBar && <TouchableOpacity onPress={() => {
-        if (fetching || !getListMusicSync(currentListId)?.length) { toast(global.i18n.t('list_error')); return }
-        startInOrder(() => playList(currentListId, 0))
-      }} style={{ paddingHorizontal: 6, paddingVertical: 8 }}>
-        <Text size={12} color={theme['c-button-font']}>{global.i18n.t('play_list_order')}</Text>
-      </TouchableOpacity>}
+    <View pointerEvents={visibleBar ? 'auto' : 'none'} style={{ ...styles.currentList, opacity: visibleBar ? 1 : 0, borderBottomColor: theme['c-border-background'] }}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={currentListName} onPress={showList} onLongPress={onScrollToTop} style={styles.listSelector}>
+        <Icon style={styles.currentListIcon} color={theme['c-button-font']} name="chevron-right" size={12} />
+        {fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null}
+        <Text size={density.fontSize} style={styles.currentListText} numberOfLines={1} color={theme['c-button-font']}>{currentListName}</Text>
+      </TouchableOpacity>
+      {visibleBar && <CollectionPlayControl disabled={fetching} onPlay={() => {
+        if (!fetching) void playLocalCollection(currentListId, getListMusicSync(currentListId), 'current')
+      }} />}
       <TouchableOpacity style={styles.currentListBtns} onPress={onShowSearchBar}>
         <Icon color={theme['c-button-font']} name="search-2" />
       </TouchableOpacity>
-    </TouchableOpacity>
+    </View>
   )
 })
 
@@ -93,6 +91,7 @@ const styles = createStyle({
     borderBottomWidth: BorderWidths.normal,
     // backgroundColor: 'rgba(0,0,0,0.2)',
   },
+  listSelector: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   currentListIcon: {
     paddingLeft: 15,
     paddingRight: 10,

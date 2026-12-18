@@ -17,8 +17,8 @@ export default memo(() => {
       <View style={styles.row}>
         <SonarMark size={42} />
         <View style={styles.copy}>
-          <Text size={15} style={styles.title}>Sonar Hub · {process.versions.app}</Text>
-          <Text size={13}>{t('sonar_origin')}</Text>
+          <Text size={15} style={styles.title}>{t('sonar_brand_name')} · {process.versions.app}</Text>
+          <Text size={13}>{t('sonar_about_project')}</Text>
         </View>
       </View>
       <Text size={13}>{t('sonar_policy')}</Text>

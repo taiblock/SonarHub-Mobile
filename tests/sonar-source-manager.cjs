@@ -4,6 +4,8 @@ const assert = require('node:assert/strict')
 const { load, defaultModule, tick, pending } = require('./load-source.cjs')
 const base = 'src/screens/Home/Views/Setting/settings/Basic/'
 const dir = base + 'UserApiEditModal/'
+const fakeRepo = ['https://github.com/', 'example', '/', 'sources'].join('')
+const fakeRawRoot = ['https://raw.githubusercontent.com/', 'example', '/', 'sources'].join('')
 const fixture = id => ({ id, name: '音源' + id, author: '团队', version: '1.0', allowShowUpdateAlert: false })
 const jsx = (type, props) => ({ type, props })
 function nodes (el) {
@@ -15,7 +17,7 @@ function text (el) {
   return el?.props ? text(el.props.children) : el == null || typeof el === 'boolean' ? '' : String(el)
 }
 function find (tree, type, label = '') {
-  const node = nodes(tree).find(n => n.type === type && (!label || n.props.label === label || n.props.accessibilityLabel === label || text(n) === label))
+  const node = nodes(tree).find(n => n.type === type && (!label || n.props.label === label || n.props.hint === label || n.props.accessibilityLabel === label || text(n) === label))
   assert(node, 'Expected ' + type + ' / ' + label + ' in ' + text(tree))
   return node.props
 }
@@ -44,12 +46,13 @@ function host () {
   }
   return { react, api, render: (View, props) => { cursor = 0; return View(props) }, unmount: () => effects.forEach(fn => fn?.()) }
 }
-function fixtureApp (initial = []) {
+function fixtureApp (initial = [], memory = new Map()) {
   const h = host()
   const state = { list: initial, status: { status: true }, setting: { 'common.apiSource': initial[0]?.id || '' }, dark: false }
-  const log = { cancelled: 0, switches: [], imports: [], net: [], removals: [], confirms: [] }
+  const log = { cancelled: 0, switches: [], imports: [], net: [], removals: [], confirms: [], localReads: [] }
   const control = { allow: true }
   const downloader = {
+    async checkSourceSyntax(body) { if(control.parse) return control.parse(body); try { new (require('node:vm').Script)(body); return 'ok' } catch { return 'invalid' } },
     downloadSource (url) {
       log.net.push(url)
       return control.fetch ? control.fetch(url) : Promise.resolve(sample)
@@ -61,6 +64,7 @@ function fixtureApp (initial = []) {
     '@/components/common/InterfaceDensity': { useInterfaceDensity: () => load('src/components/common/headerControl.ts', {}).densityFor('compact') },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     react: h.react,
+    '@react-native-async-storage/async-storage': defaultModule({ getItem: async k => memory.get(k) ?? null, setItem: async (k,v) => { memory.set(k,v) }, removeItem: async k => { memory.delete(k) } }),
     'react-native': { NativeModules: { UserApiModule: downloader }, Pressable: 'Pressable', View: 'View', Modal: 'Modal', ScrollView: 'Scroll', Switch: 'Switch', ActivityIndicator: 'Spinner', StyleSheet: { create: a => a }, Keyboard: { dismiss () {} } },
     'react-native-vector-icons/MaterialCommunityIcons': defaultModule('Icon'),
     '@/components/common/Text': defaultModule('Text'),
@@ -77,6 +81,7 @@ function fixtureApp (initial = []) {
       async removeUserApi ([id]) { if (control.writeFail) throw Error('disk'); log.removals.push(id); state.list = state.list.filter(s => s.id !== id) },
       async setUserApiAllowShowUpdateAlert (id, enabled) { state.list.find(s => s.id === id).allowShowUpdateAlert = enabled },
     },
+    '@/utils/data': { getUserApiScript: async id => { log.localReads.push(id); return control.read ? control.read(id) : sample } },
     '@/utils/fs': { readFile: async () => sample },
     '@/utils/tools': { toast () {}, confirmDialog: async options => { log.confirms.push(options); return control.allow } },
     '@/lang': { useI18n: () => id => require('../src/lang/zh-cn.json')[id] },
@@ -172,7 +177,7 @@ test('filter is reversible, empty state has an entry point, 20-source limit enfo
   assert.match(text(fixtureApp().component('List')()), /手动导入/)
 })
 
-const sample = '/**\n * @name 本地示例\n */'
+const sample = '/**\n * @name 本地示例\n */\nvoid 0;'
 const link = 'https://files.invalid/allowed.js?token=EXAMPLE%2B123'
 function online (app) {
   const render = app.component('ScriptImportOnline')
@@ -183,7 +188,7 @@ function online (app) {
     render, close: () => find(render(), 'Modal').onRequestClose(),
     submit (address) {
       find(render(), 'Input').onChangeText(address)
-      return find(render(), 'Input').onSubmitEditing()
+      return find(render(), 'Button','导入').onPress()
     },
   }
 }
@@ -321,4 +326,323 @@ test('source actions and secondary labels meet 4.5:1 contrast on white and dark 
       assert(Math.max(ratio, 1 / ratio) >= 4.5, text + ' on ' + surface)
     }
   }
+})
+
+test('checking a source is read-only and a subsequent import can reuse the checked bytes once', async() => {
+  const app = fixtureApp([fixture('selected')])
+  const view = online(app)
+  find(view.render(), 'Input').onChangeText(link)
+  await find(view.render(), 'Button', '检查链接').onPress()
+  assert.match(text(view.render()), /文件格式通过.*未验证播放/)
+  assert.deepEqual(app.log.net, [link])
+  assert.deepEqual(app.log.imports, [])
+  assert.deepEqual(app.log.confirms, [])
+  assert.deepEqual(app.log.switches, [])
+  assert.equal(app.state.setting['common.apiSource'], 'selected')
+  await find(view.render(), 'Button', '导入').onPress()
+  assert.equal(app.log.net.length, 1)
+  assert.equal(app.log.confirms.length, 1)
+  assert.equal(app.log.imports.length, 1)
+  assert.deepEqual(app.log.switches, [])
+})
+
+test('declared disabled and abnormal source files are not imported; a note is not a disable instruction', async() => {
+  const {actions, log} = fixtureApp()
+  for (const metadata of ['@status unavailable', '@status 失效', '@availability 停用', '@status 异常']) {
+    assert.equal(await actions.handleImportScript('/**\n * @name sample\n * ' + metadata + '\n */'), false)
+  }
+  assert.deepEqual(log.confirms, [])
+  assert.deepEqual(log.imports, [])
+  assert.equal(await actions.handleImportScript('/**\n * @name sample\n * @description 旧版已失效，当前仍维护。\n */\nvoid 0;'), true)
+  assert.equal(log.imports.length, 1)
+})
+
+test('a definite missing link is different from a temporary network failure', async() => {
+  const app = fixtureApp()
+  const view = online(app)
+  find(view.render(), 'Input').onChangeText(link)
+  for (const [code,message] of [['SOURCE_GONE', /文件不存在或已移除/], ['SOURCE_ACCESS_REQUIRED', /无法判断/], ['DOWNLOAD_FAILED', /暂时无法判断/]]) {
+    app.control.fetch = () => Promise.reject(Object.assign(Error('private error text'), { code }))
+    await find(view.render(), 'Button', '检查链接').onPress()
+    assert.match(text(view.render()),message)
+    assert.doesNotMatch(text(view.render()), /private error text/)
+    assert.deepEqual(app.log.imports, [])
+  }
+})
+
+test('changing the link discards the previous checked bytes', async() => {
+  const app = fixtureApp()
+  const view = online(app)
+  find(view.render(), 'Input').onChangeText(link)
+  await find(view.render(), 'Button', '检查链接').onPress()
+  await view.submit('https://other.invalid/new.js')
+  assert.deepEqual(app.log.net, [link, 'https://other.invalid/new.js'])
+  assert.equal(app.log.imports.length, 1)
+})
+
+test('source selector shows per-entry local checks without fetching, enabling, or changing the selected source', async() => {
+  const app = fixtureApp(['good','gone','page','unknown','abnormal'].map(fixture))
+  app.control.read = async id => ({
+    good: sample,
+    gone: '/**\n * @name old\n * @status disabled\n */',
+    page: '<html>not a source</html>',
+    abnormal: '/**\n * @name flakey\n * @status 异常\n */',
+  })[id] ?? Promise.reject(Error('missing bytes'))
+  const render = app.component('List')
+  assert.equal(text(render()).match(/未检测/g).length, 5)
+  await find(render(),'Button','检查音源').onPress()
+  assert.match(text(render()), /文件可导入.*本地无原链接无法复查/)
+  assert.match(text(render()), /已失效/)
+  assert.match(text(render()), /文件格式异常/)
+  assert.match(text(render()), /暂无法判断/)
+  assert.match(text(render()), /来源声明异常/)
+  assert.deepEqual(app.log.net, [])
+  assert.deepEqual(app.log.switches, [])
+  assert.deepEqual(app.log.imports, [])
+  assert.equal(app.state.setting['common.apiSource'], 'good')
+  assert.equal(app.state.list.length, 5)
+})
+
+test('source selector bounds parallel local reads, cancels late updates, and can retry', async() => {
+  const app = fixtureApp(Array.from({length: 10}, (_, i) => fixture('item' + i)))
+  const waits = []
+  app.control.read = () => { const d = pending(); waits.push(d); return d.promise }
+  const render = app.component('List')
+  const run = find(render(),'Button','检查音源').onPress()
+  assert.match(text(render()), /检查中/)
+  assert.equal(waits.length, 3)
+  find(render(),'Button','停止检查').onPress()
+  waits.forEach(p => p.resolve(sample))
+  await run
+  assert.equal(app.log.localReads.length, 3)
+  assert.doesNotMatch(text(render()), /文件可导入/)
+  app.control.read = async () => sample
+  await find(render(),'Button','检查音源').onPress()
+  assert.equal(app.log.localReads.length, 13)
+  assert.equal(text(render()).match(/文件可导入/g).length, 10)
+})
+
+test('manual link validation rejects address literals, synthetic internal names, and encoded controls', () => {
+  const {catalog} = fixtureApp()
+  for (const input of ['https://127.0.0.1/a.js','https://[::1]/a.js','https://testing.internal/a.js',
+      'https://thing.local/a.js','https://2130706433/a.js','https://10.0.1.2/a.js',
+      'https://test.example.org/a%0d%0a.js','\nhttps://test.example.org/a.js']) {
+    assert.equal(catalog.normalizeAddress(input), null, input)
+  }
+})
+
+test('remember address is explicit, local-only, clearable, and never fetches on reopening', async () => {
+  const memory = new Map()
+  const app = fixtureApp([], memory)
+  const view = online(app)
+  find(view.render(), 'Input').onChangeText('https://files.invalid/sample.js')
+  await find(view.render(), 'Button', '记住地址').onPress()
+  assert.equal(memory.size, 1)
+  view.close()
+  app.h.api.current.show()
+  await tick()
+  assert.equal(find(view.render(), 'Input').value, 'https://files.invalid/sample.js')
+  assert.deepEqual(app.log.net, [])
+  await find(view.render(), 'Button', '清除已存地址').onPress()
+  assert.equal(memory.size, 0)
+  find(view.render(), 'Input').onChangeText('https://files.invalid/sample.js?token=TEST')
+  await find(view.render(), 'Button', '记住地址').onPress()
+  assert.equal(memory.size, 0)
+  assert.deepEqual(app.log.switches, [])
+})
+
+test('individual installed check reads only that script and does not enable or play', async () => {
+  const app = fixtureApp([fixture('A'), fixture('B')])
+  const render = app.component('List')
+  find(render(), 'Pressable', '音源B 详情').onPress()
+  await find(render(), 'Button', '检查此源').onPress()
+  assert.deepEqual(app.log.localReads, ['B'])
+  assert.match(text(render()), /未验证播放/)
+  assert.deepEqual(app.log.net, [])
+  assert.deepEqual(app.log.switches, [])
+})
+
+test('public GitHub listing uses only the generated API URL and waits for explicit script selection', async () => {
+  const app = fixtureApp()
+  const view = online(app)
+  find(view.render(), 'Pressable', '目录').onPress()
+  find(view.render(), 'Input', '公开 GitHub 仓库').onChangeText(fakeRepo)
+  find(view.render(), 'Input', '公开分支').onChangeText('stable')
+  find(view.render(), 'Input', '仓库子目录').onChangeText('public')
+  app.control.fetch = async url => url.includes('api.github.com') ? JSON.stringify([
+    { type: 'file', name: 'sample.js', path: 'public/sample.js', size: 345, download_url: 'https://untrusted.invalid/never-used' },
+    { type: 'symlink', name: 'hidden.js', path: 'public/hidden.js', size: 54 },
+    { type: 'file', name: 'oversized.js', path: 'public/oversized.js', size: 99999999 },
+  ]) : sample
+  assert.deepEqual(app.log.net, [])
+  await find(view.render(), 'Button', '拉取目录').onPress()
+  assert.deepEqual(app.log.net, ['https://api.github.com/repos/example/sources/contents/public?ref=stable'])
+  find(view.render(), 'Button', 'sample.js').onPress()
+  assert.equal(find(view.render(), 'Input', '脚本网址').value, fakeRawRoot + '/refs/heads/stable/public/sample.js')
+  assert.equal(app.log.net.length, 1)
+  await find(view.render(), 'Button', '检查链接').onPress()
+  assert.equal(app.log.net.length, 2)
+  assert.deepEqual(app.log.imports, [])
+  assert.deepEqual(app.log.switches, [])
+})
+
+test('GitHub catalog rejects credentials, traversal, malformed paths and reports capped results', () => {
+  const { catalog } = fixtureApp()
+  for (const [url, branch, dir] of [
+    ['https://github.com.evil.invalid/a/b','main',''],
+    ['https://user@github.com/a/b','main',''],
+    ['https://github.com/a/b?token=abc','main',''],
+    ['https://github.com/a/b','../private',''],
+    ['https://github.com/a/b','main','a/../b'],
+  ]) assert.equal(catalog.githubCatalogRequest(url,branch,dir), null)
+  const request = catalog.githubCatalogRequest(fakeRepo,'feature/public','demo')
+  assert.match(request.api, /ref=feature%2Fpublic$/)
+  const body = JSON.stringify(Array.from({length:25}, (_, i) => ({type:'file',name:i+'.js',path:'demo/'+i+'.js',size:42})))
+  assert.equal(catalog.githubCatalogCandidates(body,request).length,20)
+  assert.throws(() => catalog.githubCatalogCandidates('x'.repeat(270000),request))
+})
+
+async function sourcePanel(app, names) {
+  const v = online(app)
+  find(v.render(), 'Pressable', '目录').onPress()
+  find(v.render(), 'Input', '公开 GitHub 仓库').onChangeText(fakeRepo)
+  app.control.fetch = async () => JSON.stringify(names.map(name => ({type:'file', name:name+'.js', path:name+'.js', size:70})))
+  await find(v.render(),'Button','拉取目录').onPress()
+  assert.equal(app.log.net.length,1)
+  return v
+}
+
+test('ordinary comment is not a source; installation requires recognizable source metadata', () => {
+  const {catalog} = fixtureApp()
+  assert.equal(catalog.scriptPreview('/* generated CSS */\na { color: red }'), null)
+  assert.equal(catalog.scriptPreview('/**\n * @name  \n */'), null)
+})
+test('catalog run reports file checks, declared retirement and temporary failures distinctly; does not import or play', async() => {
+  const app = fixtureApp()
+  const v = await sourcePanel(app, ['good','retired','busy','bad'])
+  app.control.fetch = async url => {
+    if (url.endsWith('retired.js')) return '/**\n * @name Old\n * @status disabled\n */'
+    if (url.endsWith('busy.js')) throw Object.assign(Error('secret response'),{code:'DOWNLOAD_FAILED'})
+    if (url.endsWith('bad.js')) return '/* plain comment */'
+    return sample
+  }
+  await find(v.render(),'Button','开始检测').onPress()
+  assert.match(text(v.render()), /总数 4.*格式通过 1.*已失效 1.*异常 2.*待检 0/s)
+  assert.doesNotMatch(text(v.render()), /secret response/)
+  assert.deepEqual(app.log.imports,[]); assert.deepEqual(app.log.switches,[]); assert.deepEqual(app.log.confirms,[])
+  assert.equal(app.log.net.length,5)
+  assert.equal(find(v.render(),'Button','导入 good.js').disabled, false)
+  assert.equal(find(v.render(),'Button','导入 busy.js').disabled, true)
+  await find(v.render(),'Button','导入 good.js').onPress()
+  assert.deepEqual(app.log.imports,[sample]); assert.equal(app.log.confirms.length,1)
+  assert.deepEqual(app.log.switches,[])
+})
+test('catalog stop cancels in-flight I/O, preserves completed counts and rejects the late result after stop', async() => {
+  const app=fixtureApp(), v=await sourcePanel(app,['one','two','three'])
+  const d=pending()
+  app.control.fetch=async url=>url.endsWith('one.js')?sample:d.promise
+  const job=find(v.render(),'Button','开始检测').onPress()
+  await tick()
+  find(v.render(),'Button','停止检测').onPress()
+  d.resolve(sample); await job
+  assert.equal(app.log.cancelled,1)
+  assert.match(text(v.render()), /总数 3.*格式通过 1.*已失效 0.*异常 0.*待检 2/s)
+  assert.equal(app.log.net.length,3)
+  assert.deepEqual(app.log.imports,[])
+})
+test('local filter shows scoped counts; a stopped second pass keeps the earlier result',async()=>{
+  const app=fixtureApp(Array.from({length:6},(_,i)=>fixture('item'+i)))
+  const render=app.component('List')
+  await find(render(),'Button','检查音源').onPress()
+  find(render(),'SearchField').onChangeText('item2')
+  assert.match(text(render()),/总数 1.*格式通过 1.*已失效 0.*异常 0.*待检 0/s)
+  const d=pending();app.control.read=()=>d.promise
+  const job=find(render(),'Button','检查音源').onPress()
+  find(render(),'Button','停止检查').onPress();d.resolve('bad');await job
+  assert.match(text(render()),/总数 1.*格式通过 1.*已失效 0.*异常 0.*待检 0/s)
+})
+
+test('online import opens without a keyboard and keeps the directory form behind an explicit tab', () => {
+  const app=fixtureApp(), v=online(app)
+  const linkBox=find(v.render(),'Input','脚本网址')
+  assert.notEqual(linkBox.autoFocus,true)
+  assert(!nodes(v.render()).some(x=>x.type==='Input' && x.props.accessibilityLabel==='公开 GitHub 仓库'))
+  assert.equal(find(v.render(),'Button','检查链接').kind,'primary')
+  find(v.render(),'Pressable','目录').onPress()
+  assert(!nodes(v.render()).some(x=>x.type==='Input' && x.props.accessibilityLabel==='脚本网址'))
+  assert.equal(find(v.render(),'Button','拉取目录').kind,'primary')
+})
+test('the IME action checks the URL; it never opens an import confirmation by itself', async()=>{
+  const app=fixtureApp(), v=online(app)
+  find(v.render(),'Input','脚本网址').onChangeText(link)
+  await find(v.render(),'Input','脚本网址').onSubmitEditing()
+  assert.equal(app.log.net.length,1)
+  assert.deepEqual(app.log.imports,[])
+  assert.deepEqual(app.log.confirms,[])
+})
+test('when directory detection starts, stop stays in the fixed footer and mode cannot switch', async()=>{
+  const app=fixtureApp(), v=await sourcePanel(app,['one','two'])
+  const stalled=pending()
+  app.control.fetch=()=>stalled.promise
+  const job=find(v.render(),'Button','开始检测').onPress()
+  const footer=nodes(v.render()).find(x=>x.props.testID==='source-online-footer')
+  assert.ok(footer)
+  assert.equal(find(footer,'Button','停止检测').kind,'danger')
+  assert.equal(find(v.render(),'Pressable','脚本直链').disabled,true)
+  find(footer,'Button','停止检测').onPress()
+  stalled.resolve(sample); await job
+  assert.equal(find(v.render(),'Pressable','脚本直链').disabled,false)
+})
+
+test('source controls use 48 dp hit areas, expandable captions, and one tab stop per action',()=>{
+  const app=fixtureApp()
+  const ui=load(dir+'sourceUi.tsx',{
+    'react/jsx-runtime': {jsx,jsxs:jsx,Fragment:'Fragment'},
+    'react-native': {ActivityIndicator:'Spinner',Pressable:'Pressable',View:'View',StyleSheet:{create:x=>x}},
+    'react-native-vector-icons/MaterialCommunityIcons': defaultModule('Icon'),
+    '@/components/common/headerControl': load('src/components/common/headerControl.ts',{}),
+    '@/components/common/Text': defaultModule('Text'),
+    '@/store/theme/hook': {useTheme:()=>({isDark:false})},
+  })
+  const result=ui.SourceButton({label:'一段较长的音源操作名称',onPress:()=>{},kind:'primary'})
+  const styles=find(result,'Pressable').style({pressed:false})
+  assert.equal(styles[0].minHeight,48)
+  const caption=find(result,'Text')
+  assert.equal(caption.numberOfLines,undefined)
+  assert.equal(caption.style.flexShrink,1)
+  const v=online(app)
+  const footer=nodes(v.render()).find(x=>x.props.testID==='source-online-footer')
+  assert.ok(footer)
+  const directActions=nodes(footer).find(x=>x.props.style?.flexWrap==='wrap')
+  assert.ok(directActions)
+  assert.equal(find(v.render(),'Input','脚本网址').style[0].minHeight,44)
+})
+test('mode switch does not trigger a fetch, and returning to direct entry retains input',()=>{
+  const app=fixtureApp(), v=online(app)
+  find(v.render(),'Input','脚本网址').onChangeText(link)
+  find(v.render(),'Pressable','目录').onPress()
+  find(v.render(),'Input','公开 GitHub 仓库').onChangeText(fakeRepo)
+  find(v.render(),'Pressable','脚本直链').onPress()
+  assert.equal(find(v.render(),'Input','脚本网址').value,link)
+  assert.equal(find(v.render(),'Pressable','脚本直链').accessibilityState.selected,true)
+  assert.deepEqual(app.log.net,[])
+  assert.deepEqual(app.log.imports,[])
+})
+
+test('release: directly parse fetched script; malformed code and metadata-only cannot be imported', async () => {
+  const app = fixtureApp(), v = online(app)
+  const header = '/**\n * @name test\n */'
+  for (const bad of [header, header + '\n// no code', header + '\nconst broken = ;']) {
+    app.control.fetch = () => bad
+    await v.submit(link)
+    assert.equal(app.log.imports.length, 0)
+    assert.equal(app.log.confirms.length, 0)
+  }
+})
+test('release: static check neither executes source nor claims playback; in-flight cancellation cannot import', async () => {
+  const app = fixtureApp(), v = online(app), deferred = pending()
+  app.control.fetch = () => sample + '\nthrow new Error("do not run")'
+  app.control.parse = () => deferred.promise
+  const job=v.submit(link); await tick();v.close();deferred.resolve('ok');await job
+  assert.equal(app.log.imports.length,0); assert.equal(app.log.confirms.length,0)
 })

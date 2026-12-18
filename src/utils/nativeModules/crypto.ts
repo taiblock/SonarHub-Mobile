@@ -2,6 +2,8 @@ import { NativeModules } from 'react-native'
 
 const { CryptoModule } = NativeModules
 
+export const newRequestKey = (): string => CryptoModule.newRequestKey() as string
+
 // export const testRsa = (text: string, key: string) => {
 //   // console.log(sourceFilePath, targetFilePath)
 //   return CryptoModule.testRsa()

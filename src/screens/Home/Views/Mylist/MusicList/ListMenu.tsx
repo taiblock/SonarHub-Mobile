@@ -1,9 +1,9 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
 import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import { useI18n } from '@/lang'
+import AuthorizedDownloadModal, { type AuthorizedDownloadContext } from '@/components/common/AuthorizedDownloadModal'
 import Menu, { type Menus, type MenuType, type Position } from '@/components/common/Menu'
 import { canPlayAlbum, playAlbum } from '@/core/albumQueue'
-import { startInOrder } from '@/core/collectionOrder'
 import { hasDislike } from '@/core/dislikeList'
 import { existsFile } from '@/utils/fs'
 import { hasMusicUrlByMusic } from '@/utils/data'
@@ -48,6 +48,7 @@ const hasUrlCache = async(musicInfo: LX.Music.MusicInfo) => {
 }
 export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
   const t = useI18n()
+  const [download, setDownload] = useState<AuthorizedDownloadContext | null>(null)
   const [visible, setVisible] = useState(false)
   const menuRef = useRef<MenuType>(null)
   const selectInfoRef = useRef<SelectInfo>(initSelectInfo as SelectInfo)
@@ -72,6 +73,7 @@ export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
     let has_url_cache = false
     const isLocal = musicInfo.source == 'local'
     const menu = [
+      { action: 'downloadAuthorized', label: t('authorized_download_track_action') },
       { action: 'play', label: t('play') },
       { action: 'playLater', label: t('play_later') },
       ...(canPlayAlbum(musicInfo) ? [{ action: 'album', label: t('play_source_album') }] : []),
@@ -111,11 +113,14 @@ export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
   const handleMenuPress = ({ action }: typeof menus[number]) => {
     const selectInfo = selectInfoRef.current
     switch (action) {
+      case 'downloadAuthorized':
+        setDownload({ name: selectInfo.musicInfo.name, collection: false })
+        break
       case 'play':
         props.onPlay(selectInfo)
         break
       case 'album':
-        startInOrder(() => playAlbum(selectInfo.musicInfo))
+        void playAlbum(selectInfo.musicInfo, true)
         break
       case 'playLater':
         props.onPlayLater(selectInfo)
@@ -167,9 +172,10 @@ export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
     }
   }
 
-  return (
-    visible
+  return <>
+    {visible
       ? <Menu ref={menuRef} menus={menus} onPress={handleMenuPress} />
-      : null
-  )
+      : null}
+    <AuthorizedDownloadModal context={download} onClose={() => setDownload(null)} />
+  </>
 })

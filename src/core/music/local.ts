@@ -1,6 +1,6 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
 
-import { saveLyric, saveMusicUrl } from '@/utils/data'
+import { saveLyric, saveMusicUrl, musicUrlOwner } from '@/utils/data'
 import { updateListMusics } from '@/core/list'
 import {
   buildLyricInfo,
@@ -79,20 +79,29 @@ export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = tru
     if (path) return path
   }
 
+  const owner = musicUrlOwner()
+  const init = global.lx.apiInitPromise[0]
+  const check = () => {
+    if (init !== global.lx.apiInitPromise[0] || owner !== musicUrlOwner()) throw new Error('Playback source changed')
+  }
   try {
     return await getOnlineOtherSourceMusicUrlByLocal(musicInfo, isRefresh).then(({ url, quality, isFromCache }) => {
-      if (!isFromCache) void saveMusicUrl(musicInfo, quality, url)
+      check()
+      if (!isFromCache) void saveMusicUrl(musicInfo, quality, url, owner)
       return url
     })
   } catch {}
 
+  check()
   if (!allowToggleSource) throw new Error('failed')
 
   onToggleSource()
   return getOtherSourceByLocal(musicInfo, async(otherSource) => {
+    check()
     return getOnlineOtherSourceMusicUrl({ musicInfos: [...otherSource], onToggleSource, isRefresh }).then(({ url, quality: targetQuality, musicInfo: targetMusicInfo, isFromCache }) => {
       // saveLyric(musicInfo, data.lyricInfo)
-      if (!isFromCache) void saveMusicUrl(targetMusicInfo, targetQuality, url)
+      check()
+      if (!isFromCache) void saveMusicUrl(targetMusicInfo, targetQuality, url, owner)
 
       // TODO: save url ?
       return url

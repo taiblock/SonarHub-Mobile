@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import { StyleSheet, ActivityIndicator, FlatList, Modal, SafeAreaView, TouchableOpacity, View } from 'react-native'
 import { useInterfaceDensity } from '@/components/common/InterfaceDensity'
 import Text from '@/components/common/Text'
-import { getBoardsList, getListDetail } from '@/core/leaderboard'
+import { chartMessageKey, getBoardsList, getListDetail } from '@/core/leaderboard'
 import { findDiscoveryBoards } from '@/core/discoveryMusic'
 import { useSourceNames } from '@/store/common/hook'
 import { useI18n } from '@/lang'
@@ -31,6 +31,7 @@ const RankingDetail = ({ board, onClose }: { board: BoardItem, onClose: () => vo
   const [songs, setSongs] = useState<LX.Music.MusicInfoOnline[]>([])
   const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading')
   const [revision, setRevision] = useState(0)
+  const [errorKey, setErrorKey] = useState<ReturnType<typeof chartMessageKey>>('list_error')
 
   useEffect(() => {
     let active = true
@@ -39,8 +40,10 @@ const RankingDetail = ({ board, onClose }: { board: BoardItem, onClose: () => vo
       if (!active) return
       setSongs(result.list)
       setStatus('ready')
-    }).catch(() => {
-      if (active) setStatus('error')
+    }).catch(error => {
+      if (!active) return
+      setErrorKey(chartMessageKey(error))
+      setStatus('error')
     })
     return () => { active = false }
   }, [board.id, revision])
@@ -54,13 +57,15 @@ const RankingDetail = ({ board, onClose }: { board: BoardItem, onClose: () => vo
         </View>
         {status === 'loading' ? <ActivityIndicator accessibilityLabel={t('loading')} color={theme['c-primary']} /> : status === 'error' ? (
           <TouchableOpacity style={styles.action} accessibilityRole="button" onPress={() => { setRevision(value => value + 1) }}>
-            <Text size={14}>{t('list_error')}</Text>
+            <Text size={14}>{t(errorKey)}</Text>
           </TouchableOpacity>
         ) : (
           <FlatList
             data={songs}
             keyExtractor={song => song.id}
-            ListEmptyComponent={<Text style={styles.empty}>{t('search_chart_empty')}</Text>}
+            ListEmptyComponent={<TouchableOpacity accessibilityRole="button" style={styles.action} onPress={() => { setRevision(value => value + 1) }}>
+              <Text style={styles.empty}>{t('chart_empty_retry')}</Text>
+            </TouchableOpacity>}
             renderItem={({ item, index }) => (
               <TouchableOpacity
                 accessibilityRole="button"

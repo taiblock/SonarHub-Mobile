@@ -13,10 +13,15 @@ import com.facebook.react.bridge.ReadableMap;
 import java.lang.Thread;
 import com.facebook.react.bridge.Promise;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.Proxy;
+import java.net.UnknownHostException;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import okhttp3.Call;
 import okhttp3.Callback;
+import okhttp3.Dns;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -62,6 +67,16 @@ public class UserApiModule extends ReactContextBaseJavaModule {
   // Do not expose signed query strings in exceptions crossing the React Native bridge.
   private static final class DownloadClient {
     static final OkHttpClient INSTANCE = new OkHttpClient.Builder()
+        .proxy(Proxy.NO_PROXY)
+        .dns(hostname -> {
+          if (!SourceAddressPolicy.publicHostname(hostname)) throw new UnknownHostException("Not a public source hostname");
+          List<InetAddress> addresses = Dns.SYSTEM.lookup(hostname);
+          if (addresses.isEmpty()) throw new UnknownHostException("No public address for source");
+          for (InetAddress address : addresses) {
+            if (!SourceAddressPolicy.publicAddress(address)) throw new UnknownHostException("Not a public source address");
+          }
+          return addresses;
+        })
         .followRedirects(false)
         .followSslRedirects(false)
         .retryOnConnectionFailure(false)
@@ -78,9 +93,45 @@ public class UserApiModule extends ReactContextBaseJavaModule {
     if (call != null) call.cancel();
   }
 
+  // Low-priority, bounded work independent of both UI and the enabled source's runtime.
+  private final java.util.concurrent.ThreadPoolExecutor syntaxWorker =
+    new java.util.concurrent.ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS,
+      new java.util.concurrent.ArrayBlockingQueue<Runnable>(4),
+      r -> { Thread t = new Thread(r, "sonar-source-parse"); t.setPriority(Thread.NORM_PRIORITY - 1); return t; });
+
+  @ReactMethod
+  public void checkSourceSyntax(String source, Promise promise) {
+    if (source == null || source.length() > 1024 * 1024) { promise.resolve("unknown"); return; }
+    try {
+      syntaxWorker.execute(() -> {
+        String status = "unknown";
+        try {
+          com.whl.quickjs.android.QuickJSLoader.init();
+          try (com.whl.quickjs.wrapper.QuickJSContext c = com.whl.quickjs.wrapper.QuickJSContext.create()) {
+            c.setMemoryLimit(32 * 1024 * 1024);
+            c.setMaxStackSize(256 * 1024);
+            byte[] bytecode = c.compile(source, "source-check.js");
+            if (bytecode != null && bytecode.length > 0) status = "ok";
+          }
+        } catch (com.whl.quickjs.wrapper.QuickJSException e) {
+          // QuickJS reports JS errors without the "SyntaxError" prefix. During
+          // compile-only the expected JS errors are parser errors, except engine limits.
+          String firstLine = String.valueOf(e.getMessage()).split("\n", 2)[0]
+              .trim().toLowerCase(java.util.Locale.ROOT);
+          if (firstLine.startsWith("internalerror:")) firstLine = firstLine.substring(14).trim();
+          boolean resourceLimit = firstLine.equals("out of memory") || firstLine.equals("stack overflow")
+              || firstLine.equals("too much recursion") || firstLine.equals("interrupted");
+          if (e.isJSError() && e.getMessage() != null && !firstLine.isEmpty() && !resourceLimit) status = "invalid";
+        } catch (Exception | LinkageError e) { /* parser unavailable */ }
+        promise.resolve(status);
+      });
+    } catch (java.util.concurrent.RejectedExecutionException e) { promise.resolve("unknown"); }
+  }
+
   @Override
   public void invalidate() {
     cancelSourceDownload();
+    syntaxWorker.shutdown();
     super.invalidate();
   }
 
@@ -90,7 +141,7 @@ public class UserApiModule extends ReactContextBaseJavaModule {
     try {
       request = new Request.Builder().url(address).get().build();
       if (!request.isHttps() || !request.url().username().isEmpty() || !request.url().password().isEmpty()
-          || request.url().fragment() != null) throw new IllegalArgumentException();
+          || request.url().fragment() != null || !SourceAddressPolicy.publicHostname(request.url().host())) throw new IllegalArgumentException();
     } catch (IllegalArgumentException error) {
       promise.reject("INVALID_URL", "Invalid HTTPS link");
       return;
@@ -109,7 +160,11 @@ public class UserApiModule extends ReactContextBaseJavaModule {
       public void onResponse(Call task, Response response) {
         try (Response result = response) {
           ResponseBody body = result.body();
-          if (result.code() != 200 || body == null) {
+          if (result.code() == 404 || result.code() == 410) {
+            promise.reject("SOURCE_GONE", "Source file is unavailable");
+          } else if (result.code() == 401 || result.code() == 403) {
+            promise.reject("SOURCE_ACCESS_REQUIRED", "Source file requires access");
+          } else if (result.code() != 200 || body == null) {
             promise.reject("INVALID_RESPONSE", "Expected direct HTTP 200 response");
           } else if (body.contentLength() > MAX_SCRIPT_BYTES || body.source().request(MAX_SCRIPT_BYTES + 1)) {
             promise.reject("SCRIPT_LIMIT", "Script exceeds size limit");

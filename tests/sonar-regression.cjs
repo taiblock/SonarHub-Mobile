@@ -48,7 +48,7 @@ async function storageChecks() {
 }
 
 async function catalogChecks() {
-  const catalog = load('src/screens/Home/Views/Setting/settings/Basic/UserApiEditModal/sourceCatalog.ts', {})
+  const catalog = load('src/screens/Home/Views/Setting/settings/Basic/UserApiEditModal/sourceCatalog.ts', { 'react-native': { NativeModules: {} } })
   assert.equal(catalog.normalizeAddress('fixture/collection'), null)
   assert.equal(catalog.normalizeAddress('http://files.invalid/script.js'), null)
   const address = 'https://files.invalid/script.js?t=EXAMPLE%2B123'
@@ -89,7 +89,7 @@ async function historyChecks() {
 
 async function leaderboardChecks() {
   const state = { listDetailInfo: { id: '', source: 'kw', list: [], page: 1, maxPage: 1 } }
-  const requests = [], frames = [], rendered = []
+  const requests = [], frames = [], rendered = [], starts = []
   const list = { setList: value => rendered.push([...value]), setStatus() {} }
   let refs = 0
   const react = {
@@ -106,8 +106,10 @@ async function leaderboardChecks() {
   }
   const component = load('src/screens/Home/Views/Leaderboard/MusicList.tsx', {
     react, 'react/jsx-runtime': { jsx: (type, props) => props }, '@/components/OnlineList': defaultModule(() => null),
-    '@/core/leaderboard': core, '@/store/leaderboard/state': defaultModule(state), './listAction': { handlePlay() {} },
-  }, { requestAnimationFrame: fn => frames.push(fn) }).default
+    '@/core/leaderboard': core, '@/store/leaderboard/state': defaultModule(state),
+    '@/components/common/CollectionPlayControl': defaultModule('CollectionPlayControl'),
+    './listAction': { handlePlay: (...args) => starts.push(args) },
+  }, { requestAnimationFrame: fn => frames.push(fn), global: { i18n: { t: key => key } } }).default
   const ref = {}
   const props = component({}, ref)
   const a = ref.current.loadList('kw', 'A')
@@ -138,7 +140,13 @@ async function leaderboardChecks() {
   requests[6].resolve(['E']); await e
   frames.splice(0).forEach(fn => fn())
   assert.deepEqual(rendered.at(-1), ['E'])
-  console.log('leaderboard: stale requests, cached frames, refresh and pagination passed')
+  assert.equal(props.ListHeaderComponent, undefined, 'chart songs start without a play/mode row')
+  ref.current.playAll('kw', 'obsolete')
+  ref.current.playAll('kg', 'E')
+  assert.deepEqual(starts, [])
+  ref.current.playAll('kw', 'E')
+  assert.deepEqual(starts, [['E', ['E'], 0, 'current']])
+  console.log('leaderboard: stale requests, cached frames, refresh, pagination and ordered entry passed')
 }
 
 function startupChecks() {

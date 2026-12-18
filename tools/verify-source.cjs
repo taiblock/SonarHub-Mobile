@@ -44,7 +44,9 @@ const records = read(manifest).toString().trim().split(/\r?\n/).map(line => {
 assert.deepEqual(records.map(r => r[0]), names, 'Missing, extra or renamed files')
 for (const [file, hash] of records) {
   const data = read(file)
-  assert.equal(sha(data), hash, 'Changed file: ' + file)
+  // Git's canonical blob uses LF; Windows checkout may expand the batch file.
+  const digest = file.endsWith('.bat') ? sha(Buffer.from(data.toString().replace(/\r\n/g, '\n'))) : sha(data)
+  assert.equal(digest, hash, 'Changed file: ' + file)
   if (!/\.(png|jpg|jar|wav|ttf)$/i.test(file)) {
     const text = data.toString()
     for (const rx of forbiddenData) assert(!rx.test(text), 'Review possible credential or machine path in ' + file)
@@ -64,8 +66,28 @@ assert.doesNotMatch(read('android/app/src/main/AndroidManifest.xml').toString(),
 const settings = 'src/screens/Home/Views/Setting/settings/'
 const importer = settings + 'Basic/UserApiEditModal/'
 assert.deepEqual(actual(/(?:SourceSubscription\.tsx|subscriptionStore\.ts|icomoon\.ttf|defaultUser\.jpg|infSign\.min\.js|fonts\/selection\.json)$/i), [])
+// These exact lines describe endpoints derived from
+// an explicit user-entered GitHub repository. They are not preset sources.
+// Only one instance of each line is removed from this importer-only scan.
+// The all-file credential/path scan above applies even to these source files.
+const allowedSourceHints = new Map(Object.entries({
+  "sourceCatalog.ts": [
+    "const match = /^https:\\/\\/([a-z0-9.-]+)(?::(\\d{1,5}))?\\/([^?]+)(?:\\?.*)?$/i.exec(value)",
+    "const match = /^https:\\/\\/github\\.com\\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\\/([A-Za-z0-9_.-]{1,100})\\/?$/.exec(repository.trim())",
+    "return { root, ref, subdir, api: 'https://api.github.com/repos/' + root + '/contents' + (subdir ? '/' + subdir : '') + '?ref=' + encodeURIComponent(ref) }",
+    "found.set(path, { name: entry.name, url: 'https://raw.githubusercontent.com/' + request.root + '/refs/heads/' + request.ref + '/' + path })"
+  ]
+}))
+const blockedSourceHint = /https?:[\\\/]+|discoverSources|DEFAULT_(?:REPO|DIRS)|gh-?proxy/i
 for (const file of names.filter(name => name.startsWith(importer))) {
-  assert.doesNotMatch(read(file).toString(), /https?:\/\/|discoverSources|DEFAULT_(?:REPO|DIRS)|gh-?proxy/i)
+  const expected = allowedSourceHints.get(file.slice(importer.length)) || []
+  const lines = read(file).toString().split(/\r?\n/).map(line => line.trim())
+  for (const hint of expected) {
+    const index = lines.indexOf(hint)
+    assert(index >= 0, 'Changed audited source hint in ' + file)
+    lines.splice(index, 1)
+  }
+  assert(!blockedSourceHint.test(lines.join('\n')), 'Unexpected embedded source hint in ' + file)
 }
 assert.deepEqual(read(settings + 'AppReleases.tsx').toString().match(/https?:\/\/[^\s'"]+/g), ['https://github.com/taiblock/SonarHub-Mobile/releases'])
 assert.doesNotMatch(read('src/core/init/userApi/index.ts').toString(), /openUrl\(|Linking\.openURL|updateUrl\b/)

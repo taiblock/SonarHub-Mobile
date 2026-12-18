@@ -1,5 +1,6 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
 import { createList } from '@/core/list'
+import type { CollectionPlaybackSelection } from '@/core/collectionOrder'
 import { playSourceQueue } from '@/core/discoveryPlayback'
 import { getListDetail, getListDetailAll } from '@/core/leaderboard'
 import listState from '@/store/list/state'
@@ -9,13 +10,16 @@ import { confirmDialog, toMD5, toast } from '@/utils/tools'
 
 const getListId = (id: string) => `board__${id}`
 
-export const handlePlay = async(id: string, list?: LX.Music.MusicInfoOnline[], index = 0) => {
+export const handlePlay = async(id: string, list?: LX.Music.MusicInfoOnline[], index = 0, ordered: boolean | CollectionPlaybackSelection = false) => {
+  const [source] = id.split('__') as [LX.OnlineSource, string]
   await playSourceQueue({
     id: getListId(id),
+    source,
     first: async() => getListDetail(id, 1),
     all: async() => getListDetailAll(id),
     rows: list,
     index,
+    ordered,
   })
 }
 

@@ -1,93 +1,58 @@
+// Modified by Sonar Hub contributors, 2026-12-16. See NOTICE.
 import { arrShuffle } from '@/utils'
 
-const getIntv = (musicInfo: LX.Music.MusicInfo) => {
-  if (!musicInfo.interval) return 0
-  // if (musicInfo._interval) return musicInfo._interval
-  let intvArr = musicInfo.interval.split(':')
-  let intv = 0
-  let unit = 1
-  while (intvArr.length) {
-    intv += parseInt(intvArr.pop()!) * unit
-    unit *= 60
-  }
-  return intv
-}
 
-/**
- * 排序歌曲
- * @param list 歌曲列表
- * @param sortType 排序类型
- * @param fieldName 排序字段
- * @param localeId 排序语言
- * @returns
- */
 export const sortListMusicInfo = (list: LX.Music.MusicInfo[], sortType: 'up' | 'down' | 'random', fieldName: 'name' | 'singer' | 'album' | 'time' | 'source', localeId: string) => {
-  // console.log(sortType, fieldName, localeId)
   localeId = localeId.replaceAll('_', '-')
-  switch (sortType) {
-    case 'random':
-      arrShuffle(list)
-      break
-    case 'up':
-      if (fieldName == 'time') {
-        list.sort((a, b) => {
-          if (a.interval == null) {
-            return b.interval == null ? 0 : -1
-          } else return b.interval == null ? 1 : getIntv(a) - getIntv(b)
-        })
-      } else {
-        switch (fieldName) {
-          case 'name':
-          case 'singer':
-          case 'source':
-            list.sort((a, b) => {
-              if (a[fieldName] == null) {
-                return b[fieldName] == null ? 0 : -1
-              } else return b[fieldName] == null ? 1 : a[fieldName].localeCompare(b[fieldName], localeId)
-            })
-            break
-          case 'album':
-            list.sort((a, b) => {
-              if (a.meta.albumName == null) {
-                return b.meta.albumName == null ? 0 : -1
-              } else return b.meta.albumName == null ? 1 : a.meta.albumName.localeCompare(b.meta.albumName, localeId)
-            })
-            break
-        }
-      }
-      break
-    case 'down':
-      if (fieldName == 'time') {
-        list.sort((a, b) => {
-          if (a.interval == null) {
-            return b.interval == null ? 0 : 1
-          } else return b.interval == null ? -1 : getIntv(b) - getIntv(a)
-        })
-      } else {
-        switch (fieldName) {
-          case 'name':
-          case 'singer':
-          case 'source':
-            list.sort((a, b) => {
-              if (a[fieldName] == null) {
-                return b[fieldName] == null ? 0 : 1
-              } else return b[fieldName] == null ? -1 : b[fieldName].localeCompare(a[fieldName], localeId)
-            })
-            break
-          case 'album':
-            list.sort((a, b) => {
-              if (a.meta.albumName == null) {
-                return b.meta.albumName == null ? 0 : 1
-              } else return b.meta.albumName == null ? -1 : b.meta.albumName.localeCompare(a.meta.albumName, localeId)
-            })
-            break
-        }
-      }
-      break
+  if (sortType === 'random') {
+    arrShuffle(list)
+    return list
   }
+  if (sortType !== 'up' && sortType !== 'down') return list
+  const descending = sortType === 'down'
+  const large = list.length >= 64
+  if (fieldName === 'time') {
+    // Reuse exact legacy parse results for repeated labels in this sort only.
+    // A large catalogue with all unique labels cannot grow this map unbounded.
+    const cache = large ? new Map<string, number>() : null
+    const read = (value: string) => {
+      if (!value) return 0
+      const cached = cache?.get(value)
+      if (cached !== undefined) return cached
+      const parts = value.split(':')
+      let seconds = 0
+      let unit = 1
+      while (parts.length) {
+        seconds += parseInt(parts.pop()!) * unit
+        unit *= 60
+      }
+      if (cache && cache.size < 4096) cache.set(value, seconds)
+      return seconds
+    }
+    list.sort((a, b) => {
+      const left = descending ? b.interval : a.interval
+      const right = descending ? a.interval : b.interval
+      if (left == null) return right == null ? 0 : -1
+      return right == null ? 1 : read(left) - read(right)
+    })
+    return list
+  }
+  if (fieldName !== 'name' && fieldName !== 'singer' && fieldName !== 'source' && fieldName !== 'album') return list
+  const key = (row: LX.Music.MusicInfo) => fieldName === 'album' ? row.meta.albumName : row[fieldName]
+  // Reusing a collator avoids an ICU setup per localeCompare. Older runtimes
+  // without it and short lists follow the same string method as before.
+  let compare: ((a: string, b: string) => number) | undefined
+  list.sort((a, b) => {
+    const left = key(descending ? b : a)
+    const right = key(descending ? a : b)
+    if (left == null) return right == null ? 0 : -1
+    if (right == null) return 1
+    if (typeof left !== 'string' || !large || typeof Intl === 'undefined' || typeof Intl.Collator !== 'function') return left.localeCompare(right, localeId)
+    compare ??= new Intl.Collator(localeId).compare
+    return compare(left, right)
+  })
   return list
 }
-
 
 const variantRxp = /(\(|（).+(\)|）)/g
 const variantRxp2 = /\s|'|\.|,|，|&|"|、|\(|\)|（|）|`|~|-|<|>|\||\/|\]|\[/g

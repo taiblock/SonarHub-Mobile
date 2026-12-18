@@ -1,6 +1,6 @@
-// https://github.com/Binaryify/NeteaseCloudMusicApi/blob/master/util/crypto.js
+// Upstream platform adapter; see NOTICE for attribution.
 import { btoa } from 'react-native-quick-base64'
-import { aesEncryptSync, aesDecryptSync, rsaEncryptSync, AES_MODE, RSA_PADDING } from '@/utils/nativeModules/crypto'
+import { newRequestKey, aesEncryptSync, aesDecryptSync, rsaEncryptSync, AES_MODE, RSA_PADDING } from '@/utils/nativeModules/crypto'
 import { toMD5 } from '../../utils'
 const iv = btoa('0102030405060708')
 const presetKey = btoa('0CoJUm6Qyw8W8jud')
@@ -30,7 +30,7 @@ const rsaEncrypt = (buffer, key) => {
 
 export const weapi = object => {
   const text = JSON.stringify(object)
-  const secretKey = String(Math.random()).substring(2, 18)
+  const secretKey = newRequestKey()
   return {
     params: aesEncrypt(btoa(aesEncrypt(Buffer.from(text).toString('base64'), AES_MODE.CBC_128_PKCS7Padding, presetKey, iv)), AES_MODE.CBC_128_PKCS7Padding, btoa(secretKey), iv),
     encSecKey: rsaEncrypt(Buffer.from(secretKey).reverse(), publicKey).toString('hex'),

@@ -142,7 +142,7 @@ export const createList = async({ name, id = `userlist_${Date.now()}`, list = []
       locationUpdateTime: position < 0 ? null : Date.now(),
     },
   ])
-  if (list) await addListMusics(id, list, settingState.setting['list.addMusicLocationType'])
+  if (list.length) await addListMusics(id, list, settingState.setting['list.addMusicLocationType'])
 }
 
 /**

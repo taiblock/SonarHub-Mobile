@@ -10,6 +10,7 @@ import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.WritableMap;
 
 import java.security.Key;
+import java.security.SecureRandom;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.MessageDigest;
@@ -29,6 +30,19 @@ public class CryptoModule extends ReactContextBaseJavaModule {
   @Override
   public String getName() {
     return "CryptoModule";
+  }
+
+  // Fixed-width ASCII for the existing 128-bit request cipher, independent of decimal formatting.
+  private static final SecureRandom REQUEST_RANDOM = new SecureRandom();
+  private static final String REQUEST_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+  @ReactMethod(isBlockingSynchronousMethod = true)
+  public String newRequestKey() {
+    StringBuilder value = new StringBuilder(16);
+    for (int i = 0; i < 16; i++) {
+      value.append(REQUEST_ALPHABET.charAt(REQUEST_RANDOM.nextInt(REQUEST_ALPHABET.length())));
+    }
+    return value.toString();
   }
 
   @ReactMethod
@@ -160,4 +174,3 @@ public class CryptoModule extends ReactContextBaseJavaModule {
   }
 
 }
-

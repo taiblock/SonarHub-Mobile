@@ -1,8 +1,8 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
-import { memo } from 'react'
-import { startInOrder } from '@/core/collectionOrder'
+import { memo, useState } from 'react'
 import { View } from 'react-native'
 import Button from '@/components/common/Button'
+import AuthorizedDownloadModal, { type AuthorizedDownloadContext } from '@/components/common/AuthorizedDownloadModal'
 
 import { createStyle } from '@/utils/tools'
 import { pop } from '@/navigation'
@@ -19,6 +19,7 @@ export default memo(() => {
   const theme = useTheme()
   const t = useI18n()
   const info = useListInfo()
+  const [download, setDownload] = useState<AuthorizedDownloadContext | null>(null)
 
   const back = () => {
     void pop(commonState.componentIds.songlistDetail!)
@@ -27,7 +28,7 @@ export default memo(() => {
   const handlePlayAll = () => {
     const detail = songlistState.listDetailInfo
     const shown = detail.id === info.id && detail.source === info.source ? detail.list : undefined
-    startInOrder(() => handlePlay(info.id, info.source, shown))
+    if (info.id) void handlePlay(info.id, info.source, shown, 0, 'current')
   }
 
   const handleCollection = () => {
@@ -41,8 +42,12 @@ export default memo(() => {
         <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('collect_songlist')}</Text>
       </Button>
       <Button onPress={handlePlayAll} style={styles.controlBtn}>
-        <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('play_list_order')}</Text>
+        <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('play')}</Text>
       </Button>
+      <Button onPress={() => setDownload({ name: info.name, collection: true })} style={styles.controlBtn}>
+        <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('authorized_download_list_action')}</Text>
+      </Button>
+      <AuthorizedDownloadModal context={download} onClose={() => setDownload(null)} />
       <Button onPress={back} style={styles.controlBtn}>
         <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('back')}</Text>
       </Button>
@@ -60,11 +65,9 @@ const styles = createStyle({
   controlBtn: {
     flexGrow: 1,
     flexShrink: 1,
-    width: '33%',
-    paddingTop: 12,
-    paddingBottom: 12,
-    paddingLeft: 10,
-    paddingRight: 10,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   controlBtnText: {
     fontSize: 13,

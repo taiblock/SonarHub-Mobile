@@ -1,5 +1,5 @@
-// Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
+// Modified by Sonar Hub for Android, 2026-12-16. Upstream attribution: NOTICE.
 import Transport from '@/components/player/Transport'
-import PlayModeBtn from './MoreBtn/PlayModeBtn'
+import PlaybackModeButton from '@/components/common/PlaybackModeButton'
 
-export default () => <Transport mode={<PlayModeBtn />} />
+export default () => <Transport mode={<PlaybackModeButton variant="transport" />} />

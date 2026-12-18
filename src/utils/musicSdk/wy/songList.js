@@ -1,7 +1,7 @@
-// https://github.com/Binaryify/NeteaseCloudMusicApi/blob/master/module/playlist_catlist.js
-// https://github.com/Binaryify/NeteaseCloudMusicApi/blob/master/module/playlist_hot.js
-// https://github.com/Binaryify/NeteaseCloudMusicApi/blob/master/module/top_playlist.js
-// https://github.com/Binaryify/NeteaseCloudMusicApi/blob/master/module/playlist_detail.js
+// Upstream platform adapter; see NOTICE for attribution.
+// Upstream platform adapter; see NOTICE for attribution.
+// Upstream platform adapter; see NOTICE for attribution.
+// Upstream platform adapter; see NOTICE for attribution.
 
 import { weapi } from './utils/crypto'
 import { httpFetch } from '../../request'

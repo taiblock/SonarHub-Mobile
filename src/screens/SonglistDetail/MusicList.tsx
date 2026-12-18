@@ -1,6 +1,7 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import OnlineList, { type OnlineListType, type OnlineListProps } from '@/components/OnlineList'
+import CollectionPlayControl from '@/components/common/CollectionPlayControl'
 import { getListDetail, setListDetail, setListDetailInfo } from '@/core/songlist'
 import songlistState from '@/store/songlist/state'
 import { handlePlay } from './listAction'
@@ -83,8 +84,17 @@ export default forwardRef<MusicListType, MusicListProps>(({ componentId }, ref) 
     void load(source, id, list.length ? page + 1 : 1)
   }
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const header = useMemo(() => <Header ref={headerRef} componentId={componentId} />, [])
+  const header = useMemo(() => (
+    <>
+      <Header ref={headerRef} componentId={componentId} />
+      <CollectionPlayControl onPlay={() => {
+        const { id, source } = info
+        const detail = songlistState.listDetailInfo
+        const shown = detail.id === id && detail.source === source ? detail.list : undefined
+        if (id) void handlePlay(id, source, shown, 0, 'current')
+      }} />
+    </>
+  ), [componentId, info.id, info.source])
 
   return <OnlineList
     ref={listRef}

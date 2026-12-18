@@ -21,7 +21,7 @@ function app(loadPage = async() => page(rows(3))) {
   const current = () => state.playMusicInfo.musicInfo?.id
   const global = { lx: {}, app_event: { pause() {}, musicToggled() {}, stop() {} }, state_event: new Proxy({}, { get: () => () => {} }) }
   const actions = load('src/store/player/action.ts', { '@/utils': { formatPlayTime2: String }, './state': defaultModule(state) }, { global }).default
-  const constants = { LIST_IDS: { TEMP: 'temp' }, SPLIT_CHAR: { DISLIKE_NAME: '|', DISLIKE_NAME_ALIAS: ',' } }
+  const constants = { MUSIC_TOGGLE_MODE: { list: 'list' }, LIST_IDS: { TEMP: 'temp' }, SPLIT_CHAR: { DISLIKE_NAME: '|', DISLIKE_NAME_ALIAS: ',' } }
   const shared = {
     '@/store/player/state': defaultModule(state),
     '@/store/player/action': defaultModule(actions),
@@ -70,12 +70,21 @@ function app(loadPage = async() => page(rows(3))) {
     } },
     './player/player': player, './songlist': playlist,
   }
+  endpoints['@/utils/tools'].assertApiSupport = source => ['kw','kg','mg','local'].includes(source)
+  endpoints['./collectionOrder'] = load('src/core/collectionOrder.ts', {
+    '@/config/constant': constants,
+    '@/core/common': { updateSetting: patch => Object.assign(setting, patch) },
+    '@/store/setting/state': defaultModule({ setting }),
+    '@/utils/tools': endpoints['@/utils/tools'],
+  }, { global })
   const queue = load('src/core/discoveryPlayback.ts', endpoints)
   const actionsModules = {
     ...endpoints, '@/core/list': {}, '@/core/discoveryPlayback': queue, '@/core/syncSourceList': {}, '@/core/leaderboard': board, '@/core/songlist': playlist,
   }
   return {
     player, meta, lists, state, current, warnings, writes, playlist, board, queue,
+    cycleMode: endpoints['./collectionOrder'].cycleCollectionPlaybackMode,
+    mode: () => setting['player.togglePlayMethod'],
     setMode: mode => { setting['player.togglePlayMethod'] = mode; actions.clearPlayedList(); player.resetRandomNextMusicInfo() },
     album: load('src/core/albumQueue.ts', { './discoveryPlayback': queue }),
     startList: load('src/screens/SonglistDetail/listAction.ts', actionsModules).handlePlay,
@@ -356,4 +365,196 @@ test('online row and menu use the source handler even on upgraded installs with 
   menu(props).children.find(node => node.type === 'menu').onPlay({ musicInfo: item, index: 4 })
   list({}).renderItem({ item, index: 4 }).onPress(item, 4)
   assert.deepEqual(selected, [['queue', '12', 4], ['queue', '12', 4], ['default', '12']])
+})
+
+test('explicit songlist order skips unsupported first track only when a replacement queue can start', async() => {
+  const a = app()
+  a.setMode('random')
+  await a.startList('seq', 'kw', [song('unsupported','other'), song('first','kw'), song('next','kw')], 0, true)
+  assert.equal(a.current(), 'first')
+  assert.equal(a.mode(), 'list')
+  await a.player.playNext(true)
+  assert.equal(a.current(), 'next')
+  await a.player.playNext(true)
+  assert.equal(a.current(), 'next')
+})
+
+test('an unavailable explicit collection and a superseded first page preserve the current mode and track', async() => {
+  const a = app()
+  a.setMode('random')
+  await a.player.playListById('love', '7')
+  await a.queue.playSourceQueue({
+    id: 'blocked', rows: [song('excluded', 'other')], ordered: true,
+    all: async() => { throw Error('do not request later pages for an unsupported start') },
+  })
+  assert.equal(a.current(), '7')
+  assert.equal(a.mode(), 'random')
+  assert.deepEqual(a.writes, [])
+  assert.ok(a.warnings.length)
+
+  const deferred = pending()
+  const stale = a.queue.playSourceQueue({ id: 'deferred', ordered: true, first: () => deferred.promise, all: async() => [] })
+  await a.player.playListById('mine', '8')
+  deferred.resolve(page([song('late')]))
+  await stale
+  assert.equal(a.current(), '8')
+  assert.equal(a.mode(), 'random')
+  assert.deepEqual(a.writes, [])
+})
+
+test('an empty first page and an ordinary row click never change playback mode', async() => {
+  const a = app(async(_kind, source, id) => id === 'nothing' ? page([], 0, 30, 1, source) : page([song('a'), song('b')]))
+  a.setMode('listLoop')
+  await a.startList('nothing', 'kw', undefined, 0, true)
+  assert.equal(a.mode(), 'listLoop')
+  await a.startList('shown', 'kw', [song('a'), song('b')], 1)
+  assert.equal(a.current(), 'b')
+  assert.equal(a.mode(), 'listLoop')
+})
+
+test('filling a queue refuses a matching ID from a different source', async() => {
+  const a = app()
+  await a.queue.playSourceQueue({
+    id: 'mixed', rows: [song('same','kw')],
+    all: async() => [song('same','kg'), song('wrong-suffix','kg')],
+  })
+  await tick()
+  assert.deepEqual(a.lists.temp.map(x => [x.source,x.id]), [['kw','same']])
+  assert.equal(a.writes.length, 1)
+})
+
+test('explicit album and chart calls carry order through the actual dispatcher', async() => {
+  const a = app(async(kind,source,id,n) => page([song('a',source),song('b',source)], 2, 2, n, source))
+  a.setMode('random')
+  await a.startBoard('kg__4', [song('chart','kg')], 0, true)
+  assert.equal(a.mode(),'list')
+  assert.equal(a.current(),'chart')
+  a.setMode('random')
+  await a.album.playAlbum({...song('loose','kw'),meta:{albumId:'4'}}, true)
+  assert.equal(a.mode(),'list')
+  assert.equal(a.current(),'a')
+})
+
+test('collection entry picks the explicit list-repeat or single-repeat mode, without rewriting the source queue', async() => {
+  const data = [song('blocked', 'wy'), song('a'), song('b')]
+  const a = app(async() => page(data))
+  await a.startList('42', 'kw', data, 0, 'listLoop')
+  assert.equal(a.current(), 'a')
+  assert.equal(a.mode(), 'listLoop')
+  assert.deepEqual(ids(a.lists.temp), ['blocked', 'a', 'b'])
+
+  await a.startBoard('kw__42', data, 0, 'singleLoop')
+  assert.equal(a.mode(), 'singleLoop')
+  assert.equal(a.current(), 'a')
+  await a.player.playNext(true)
+  assert.equal(a.current(), 'a')
+})
+
+test('collection with first page all disabled starts from an available later page, then retains earlier rows', async() => {
+  const first = [song('blocked-1', 'wy'), song('blocked-2', 'wy')]
+  const full = [...first, song('a')]
+  const a = app()
+  let reads = 0
+  await a.queue.playSourceQueue({
+    id: 'blocked-first', first: async() => page(first, 3),
+    all: async() => { reads++; return full }, ordered: true,
+  })
+  assert.equal(reads, 1)
+  assert.equal(a.current(), 'a')
+  assert.equal(a.mode(), 'list')
+  assert.deepEqual(ids(a.lists.temp), ['blocked-1', 'blocked-2', 'a'])
+})
+
+test('newer favorites shuffle or empty input never swaps to stale online queue or forces the old mode', async() => {
+  const late = pending()
+  const a = app(async() => late.promise)
+  const old = a.startList('delayed', 'kw', undefined, 0, 'listLoop')
+  const love = [song('disabled', 'wy'), song('yes')]
+  a.lists.love = love
+  await a.queue.playLocalCollection('love', love, 'random')
+  late.resolve(page(rows(3)))
+  await old
+  assert.equal(a.mode(), 'random')
+  assert.equal(a.state.playInfo.playerListId, 'love')
+  assert.equal(a.current(), 'yes')
+  assert.equal(a.writes.length, 0)
+
+  await a.queue.playLocalCollection('love', [song('another-disabled', 'wy')], 'singleLoop')
+  assert.equal(a.mode(), 'random')
+  assert.equal(a.current(), 'yes')
+  assert.equal(a.warnings.length, 1)
+})
+
+test('Play on recommended card keeps configured mode, disabled provider is reported without replacing queue', async() => {
+  const a = app(async() => page([song('good'), song('other')]))
+  a.setMode('singleLoop')
+  await a.queue.playDiscoveryPlaylist({ id: 'home', source: 'kw' })
+  assert.equal(a.current(), 'good')
+  assert.equal(a.mode(), 'singleLoop')
+  assert.deepEqual(ids(a.lists.temp), ['good', 'other'])
+  await a.queue.playDiscoveryPlaylist({ id: 'disabled-home', source: 'wy' })
+  assert.equal(a.current(), 'good')
+  assert.equal(a.mode(), 'singleLoop')
+  assert.equal(a.writes.length, 1)
+  assert.match(a.warnings.at(-1), /没有已启用/)
+})
+
+test('late second page looking for enabled tracks cannot replace new queue or commit its stale mode', async() => {
+  const late = pending()
+  const a = app()
+  const prefix = [song('disabled', 'wy')]
+  const old = a.queue.playSourceQueue({
+    id: 'old', first: async() => page(prefix, 2),
+    all: async() => late.promise, ordered: 'singleLoop',
+  })
+  await tick()
+  await a.startBoard('kw__new', [song('latest')], 0, 'list')
+  late.resolve([...prefix, song('late')])
+  await old
+  await tick()
+  assert.equal(a.current(), 'latest')
+  assert.equal(a.mode(), 'list')
+  assert.equal(a.meta.tempListMeta.id, 'board__kw__new')
+  assert.equal(a.writes.length, 1)
+})
+
+test('current-mode Play all keeps legacy no-autoplay, and late playlist never restores a stale mode', async() => {
+  const late = pending()
+  const a = app(async() => late.promise)
+  a.setMode('none')
+  await a.queue.playLocalCollection('love', a.lists.love, 'current')
+  assert.equal(a.current(), '7')
+  assert.equal(a.mode(), 'none')
+  const pendingPlay = a.startList('slow', 'kw', undefined, 0, 'current')
+  a.setMode('singleLoop')
+  late.resolve(page([song('first'), song('second')]))
+  await pendingPlay
+  assert.equal(a.current(), 'first')
+  assert.equal(a.mode(), 'singleLoop')
+  await a.player.playNext(true)
+  assert.equal(a.current(), 'first')
+})
+
+test('cycling the active player does not change its track, position, or queue; later mode wins over explicit pending mode', async() => {
+  const late = pending()
+  const a = app(async() => late.promise)
+  a.setMode('list')
+  await a.player.playListById('love', '2')
+  a.state.progress.nowPlayTime = 133
+  a.state.tempPlayList.push({ listId: 'mine', musicInfo: song('later'), isTempPlay: true })
+  const activeTrack = a.state.playMusicInfo
+  const queue = a.lists.love
+  const upcoming = [...a.state.tempPlayList]
+  const pendingPlay = a.startList('slow-explicit', 'kw', undefined, 0, 'singleLoop')
+  a.cycleMode()
+  assert.equal(a.mode(), 'random')
+  assert.equal(a.state.playMusicInfo, activeTrack)
+  assert.equal(a.state.progress.nowPlayTime, 133)
+  assert.equal(a.lists.love, queue)
+  assert.deepEqual(a.state.tempPlayList, upcoming)
+  assert.equal(a.writes.length, 0)
+  late.resolve(page([song('one')]))
+  await pendingPlay
+  assert.equal(a.current(), 'one')
+  assert.equal(a.mode(), 'random')
 })

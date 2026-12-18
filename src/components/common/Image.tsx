@@ -1,10 +1,7 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
-import { BorderRadius } from '@/theme'
-import { createStyle } from '@/utils/tools'
 import { type ComponentProps, memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { View, type ViewProps, StyleSheet, Image as FastImage } from 'react-native'
+import { type ViewProps, Image as FastImage } from 'react-native'
 // import FastImage, { type FastImageProps } from 'react-native-fast-image'
-import { useLayout } from '@/utils/hooks'
 // export type { OnLoadEvent } from 'react-native-fast-image'
 
 export interface ImageProps extends ViewProps {
@@ -22,26 +19,10 @@ export const defaultHeaders = {
 }
 
 const EmptyPic = memo(({ style, nativeID }: { style: ImageProps['style'], nativeID: ImageProps['nativeID'] }) => {
-  const { onLayout, width } = useLayout()
-  const disc = width * 0.72
-  return (
-    <View accessible={false} testID="sonar-artwork-placeholder"
-      style={StyleSheet.compose(styles.emptyPic, style)} onLayout={onLayout} nativeID={nativeID}>
-      {[1, 0.76, 0.52].map((scale, index) => <View key={scale} style={[styles.groove, {
-        width: disc * scale,
-        height: disc * scale,
-        borderRadius: disc * scale / 2,
-        borderColor: index === 0 ? '#4C8C96' : '#2C536B',
-      }]} />)}
-      <View style={styles.wave}>{[0.46, 0.78, 0.46].map((scale, index) => <View key={index} style={{
-        width: Math.max(1, disc * 0.1),
-        height: disc * scale * 0.68,
-        borderRadius: disc * 0.09,
-        marginHorizontal: disc * 0.035,
-        backgroundColor: '#91E4D5',
-      }} />)}</View>
-    </View>
-  )
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const sonarArtwork = require('@/resources/images/sonar.png')
+  return <FastImage accessible={false} testID="sonar-artwork-placeholder" source={sonarArtwork}
+    resizeMode="contain" style={style} nativeID={nativeID} />
 })
 
 const Image = memo(({ url, cache, fadeDuration, resizeMode = 'cover', style, onError, nativeID }: ImageProps) => {
@@ -92,15 +73,3 @@ export const clearMemoryCache = async() => {
   // return Promise.all([FastImage.clearMemoryCache(), FastImage.clearDiskCache()])
 }
 export default Image
-
-const styles = createStyle({
-  emptyPic: {
-    borderRadius: BorderRadius.normal,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#14243E',
-    overflow: 'hidden',
-  },
-  groove: { position: 'absolute', borderWidth: StyleSheet.hairlineWidth },
-  wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-})

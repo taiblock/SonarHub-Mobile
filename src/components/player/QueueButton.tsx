@@ -8,6 +8,7 @@ import { playQueueTrack, playUpcomingTrack } from '@/core/player/player'
 import playerState from '@/store/player/state'
 import { usePlayInfo, usePlayMusicInfo } from '@/store/player/hook'
 import { Icon } from '@/components/common/Icon'
+import CompactTransportButton from '@/components/common/CompactTransportButton'
 import Text from '@/components/common/Text'
 
 type Track = LX.Music.MusicInfo | LX.Download.ListItem
@@ -128,16 +129,21 @@ export default memo(({ compact = false }: { compact?: boolean }) => {
   const t = useI18n()
   const theme = useTheme()
   const ink = { backgroundColor: theme['c-font'] }
+  const show = () => { setVisible(true) }
   return (
     <>
-      <TouchableOpacity testID={compact ? 'sonar-mini-queue' : 'sonar-full-queue'} accessibilityRole="button"
-        accessibilityLabel={t('play_detail_queue')} style={styles.target} onPress={() => { setVisible(true) }}>
-        <View style={styles.glyph}>
-          <View style={styles.top}><Icon name="play" rawSize={8} color={theme['c-font']} /><View style={[styles.line, styles.short, ink]} /></View>
-          <View style={[styles.line, ink]} />
-          <View style={[styles.line, ink]} />
-        </View>
-      </TouchableOpacity>
+      {compact ? (
+        <CompactTransportButton testID="sonar-mini-queue" label={t('play_detail_queue')} icon="playlist-music" onPress={show} />
+      ) : (
+        <TouchableOpacity testID="sonar-full-queue" accessibilityRole="button"
+          accessibilityLabel={t('play_detail_queue')} style={styles.target} onPress={show}>
+          <View style={styles.glyph}>
+            <View style={styles.top}><Icon name="play" rawSize={8} color={theme['c-font']} /><View style={[styles.line, styles.short, ink]} /></View>
+            <View style={[styles.line, ink]} />
+            <View style={[styles.line, ink]} />
+          </View>
+        </TouchableOpacity>
+      )}
       {visible ? <QueueSheet dismiss={dismiss} /> : null}
     </>
   )

@@ -1,4 +1,4 @@
-// https://github.com/Binaryify/NeteaseCloudMusicApi/blob/master/module/song_detail.js
+// Upstream platform adapter; see NOTICE for attribution.
 import { httpFetch } from '../../request'
 import { weapi } from './utils/crypto'
 

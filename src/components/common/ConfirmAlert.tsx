@@ -64,6 +64,7 @@ export interface ConfirmAlertProps {
   confirmText?: string
   showConfirm?: boolean
   disabledConfirm?: boolean
+  disabledCancel?: boolean
   reverseBtn?: boolean
   children?: React.ReactNode | React.ReactNode[]
 }
@@ -85,6 +86,7 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(({
   confirmText = '',
   showConfirm = true,
   disabledConfirm = false,
+  disabledCancel = false,
   children,
   reverseBtn = false,
 }: ConfirmAlertProps, ref) => {
@@ -112,7 +114,7 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(({
         </ScrollView>
       </View>
       <View style={{ ...styles.btns, ...(reverseBtn ? styles.btnsReversedDirection : styles.btnsDirection) }}>
-        <Button style={{ ...styles.btn, ...(reverseBtn ? styles.btnReversedDirection : styles.btnDirection), backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
+        <Button style={{ ...styles.btn, ...(reverseBtn ? styles.btnReversedDirection : styles.btnDirection), backgroundColor: theme['c-button-background'] }} onPress={handleCancel} disabled={disabledCancel}>
           <Text color={theme['c-button-font']}>{cancelText || t('cancel')}</Text>
         </Button>
         {showConfirm

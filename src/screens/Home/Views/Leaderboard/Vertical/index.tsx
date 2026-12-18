@@ -69,6 +69,7 @@ export default () => {
     {error ? <TouchableOpacity onPress={() => { void load(sourceRef.current) }} style={{ padding: 16 }}><Text>榜单加载失败，点击重试</Text></TouchableOpacity> : null}
     <View style={{ flex: 1, display: error || !active ? 'none' : 'flex' }}><MusicList ref={music} /></View>
     {show ? <BoardSettings boards={boards} hidden={hidden} active={active} onClose={() => { setShow(false) }}
+      onPlayCurrent={() => { music.current?.playAll(sourceRef.current, active) }}
       onSave={async ids => {
         const source = sourceRef.current
         const next = visibleLeaderboardBoards(boards, ids)

@@ -1,4 +1,4 @@
-// Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
+// Modified by Sonar Hub for Android, 2026-12-16. Upstream attribution: NOTICE.
 import { clearPlayedList } from './playedList'
 import { SPLIT_CHAR } from '@/config/constant'
 import { state } from '@/store/dislikeList'
@@ -37,14 +37,26 @@ export const filterMusicList = ({ playedList, listId, list, playerMusicInfo, dis
 }) => {
   let playerIndex = -1
 
-  let canPlayList: Array<LX.Music.MusicInfo | LX.Download.ListItem> = []
-  const playedIds = new Set(playedList.filter(pmInfo => pmInfo.listId == listId && !pmInfo.isTempPlay).map(({ musicInfo }) => musicInfo.id))
+  const canPlayList: Array<LX.Music.MusicInfo | LX.Download.ListItem> = []
+  const playedIds = new Set<string>()
+  for (const entry of playedList) {
+    if (entry.listId == listId && !entry.isTempPlay) playedIds.add(entry.musicInfo.id)
+  }
+  const bySong = dislikeInfo.musicNames.size > 0
+  const bySinger = dislikeInfo.singerNames.size > 0
+  const byPair = dislikeInfo.names.size > 0
+  const checkDislike = bySong || bySinger || byPair
+  const normalize = (text: string = '') => {
+    if (!text) return ''
+    if (text.includes(SPLIT_CHAR.DISLIKE_NAME)) text = text.replaceAll(SPLIT_CHAR.DISLIKE_NAME, SPLIT_CHAR.DISLIKE_NAME_ALIAS)
+    return text.toLocaleLowerCase().trim()
+  }
   const hasDislike = (info: LX.Music.MusicInfo) => {
-    const name = info.name?.replaceAll(SPLIT_CHAR.DISLIKE_NAME, SPLIT_CHAR.DISLIKE_NAME_ALIAS).toLocaleLowerCase().trim() ?? ''
-    const singer = info.singer?.replaceAll(SPLIT_CHAR.DISLIKE_NAME, SPLIT_CHAR.DISLIKE_NAME_ALIAS).toLocaleLowerCase().trim() ?? ''
-
-    return dislikeInfo.musicNames.has(name) || dislikeInfo.singerNames.has(singer) ||
-      dislikeInfo.names.has(`${name}${SPLIT_CHAR.DISLIKE_NAME}${singer}`)
+    const name = bySong || byPair ? normalize(info.name) : ''
+    if (bySong && dislikeInfo.musicNames.has(name)) return true
+    const singer = bySinger || byPair ? normalize(info.singer) : ''
+    if (bySinger && dislikeInfo.singerNames.has(singer)) return true
+    return byPair && dislikeInfo.names.has(name + SPLIT_CHAR.DISLIKE_NAME + singer)
   }
 
   let isDislike = false
@@ -52,7 +64,7 @@ export const filterMusicList = ({ playedList, listId, list, playerMusicInfo, dis
     // if (!assertApiSupport(s.source)) return false
     if ('progress' in s) {
       if (!s.isComplate) return false
-    } else if (hasDislike(s)) {
+    } else if (checkDislike && hasDislike(s)) {
       if (s.id != playerMusicInfo?.id) return false
       isDislike = true
     }
@@ -63,6 +75,11 @@ export const filterMusicList = ({ playedList, listId, list, playerMusicInfo, dis
   })
   if (playerMusicInfo) {
     if (isDislike) {
+      // If history already removed the current song, splice(-1) would
+      // discard an unrelated track (or restart the cycle one song early).
+      if (filteredList.length && !filteredList.some(m => m.id == playerMusicInfo.id)) {
+        return { filteredList, canPlayList, playerIndex }
+      }
       if (filteredList.length <= 1) {
         filteredList.splice(0, 1)
         if (canPlayList.length > 1) {

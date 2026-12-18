@@ -1,5 +1,6 @@
 import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import { useI18n } from '@/lang'
+import AuthorizedDownloadModal, { type AuthorizedDownloadContext } from '@/components/common/AuthorizedDownloadModal'
 import Menu, { type Menus, type MenuType, type Position } from '@/components/common/Menu'
 import { LIST_IDS } from '@/config/constant'
 import musicSdk from '@/utils/musicSdk'
@@ -49,6 +50,7 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
   onRemove,
 }, ref) => {
   const t = useI18n()
+  const [download, setDownload] = useState<AuthorizedDownloadContext | null>(null)
   const menuRef = useRef<MenuType>(null)
   const selectInfoRef = useRef<SelectInfo>(initSelectInfo as SelectInfo)
   const [menus, setMenus] = useState<Menus>([])
@@ -87,6 +89,7 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
     }
 
     setMenus([
+      { action: 'downloadAuthorized', label: t('authorized_download_list_action') },
       { action: 'new', label: t('list_create') },
       { action: 'rename', disabled: !rename, label: t('list_rename') },
       { action: 'sort', label: t('list_sort') },
@@ -103,6 +106,9 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
   const handleMenuPress = ({ action }: typeof menus[number]) => {
     const selectInfo = selectInfoRef.current
     switch (action) {
+      case 'downloadAuthorized':
+        setDownload({ name: selectInfo.listInfo.name, collection: true })
+        break
       case 'new':
         onNew(Math.max(selectInfo.index - 1, 0))
         break
@@ -139,14 +145,15 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
     }
   }
 
-  return (
-    visible
+  return <>
+    {visible
       ? <Menu
           ref={menuRef}
           menus={menus}
           onPress={handleMenuPress}
           width={menuItemWidth}
         />
-      : null
-  )
+      : null}
+    <AuthorizedDownloadModal context={download} onClose={() => setDownload(null)} />
+  </>
 })

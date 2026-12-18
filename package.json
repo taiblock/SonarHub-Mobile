@@ -1,8 +1,8 @@
 {
   "_sonarModified": "Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.",
   "name": "sonar-hub-mobile",
-  "version": "1.9.4",
-  "versionCode": 82,
+  "version": "1.9.17",
+  "versionCode": 94,
   "private": true,
   "scripts": {
     "dev": "react-native run-android --active-arch-only",

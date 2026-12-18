@@ -273,9 +273,11 @@ export const updateOptions = async(options = {
   // stopIcon: require('./stop-icon.png'),
   // previousIcon: require('./previous-icon.png'),
   // nextIcon: require('./next-icon.png'),
-  // icon: notificationIcon, // The notification icon
 }) => {
-  return TrackPlayer.updateOptions(options)
+  // Android status icons are an alpha mask, unlike the full-color launcher.
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const notificationWave: number = require('@/resources/images/sonar-notification.png')
+  return TrackPlayer.updateOptions({ ...options, icon: notificationWave })
 }
 
 // export const setMaxCache = async size => {

@@ -2,7 +2,7 @@
 // storage, media and Android's picker are adapters; this isn't a device test.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { readFileSync } = require('node:fs')
+const { readFileSync, existsSync } = require('node:fs')
 const { compileFunction } = require('node:vm')
 const { load, defaultModule, tick, pending } = require('./load-source.cjs')
 const React = require('react')
@@ -38,6 +38,10 @@ const mock = {
   '@/store/theme/hook': { useTheme: () => ({ 'c-font': '#111', 'c-content-background': '#fff' }) },
   '@/components/common/Icon': { Icon: () => null }, '@/components/common/Text': defaultModule(() => null),
 }
+const compactPath = 'src/components/common/CompactTransportButton.tsx'
+const compactButton = () => existsSync(compactPath) ? load(compactPath, {
+  ...mock, './Icon': mock['@/components/common/Icon'],
+}).default : noop
 const click = id => nodes.get(id).onPress()
 const e = (type, props) => React.createElement(type, props)
 const mount = (type, props, id = 11) => renderer.render(e(type, props), id)
@@ -101,33 +105,89 @@ test('RN renderer: icon presses and swipes update a single pager, comments are l
   assert.equal(common.componentIds.comment, undefined)
 })
 
-test('RN renderer: mini only exposes play and queue; full player keeps five reachable controls', t => {
+test('RN renderer: the compact strip mounts mode, play/pause and queue in order; full player keeps five reachable controls', async t => {
   const actions = []
-  let playing = false
+  let playing = false, selectedTrack = true
+  const view = { setting: { 'player.togglePlayMethod': 'list' } }
+  const stateEvents = new (require('node:events').EventEmitter)()
+  const modeHooks = load('src/store/setting/hook.ts', { react: React, './state': defaultModule(view) }, { global: { state_event: stateEvents } })
+  const Compact = compactButton()
+  const modes = load('src/core/collectionOrder.ts', {
+    '@/config/constant': {}, '@/core/common': { updateSetting(patch) {
+      Object.assign(view.setting, patch)
+      stateEvents.emit('configUpdated', Object.keys(patch), patch)
+    } },
+    '@/store/setting/state': defaultModule(view),
+  })
+  const Mode = load('src/components/common/PlaybackModeButton.tsx', {
+    ...mock, './Button': defaultModule(UI), './Icon': { Icon: noop }, './Text': defaultModule(noop),
+    './CompactTransportButton': defaultModule(Compact),
+    '@/store/setting/hook': modeHooks,
+    '@/core/collectionOrder': modes,
+  }).default
+  const Queue = load('src/components/player/QueueButton.tsx', {
+    ...mock, 'react-native': { ...mock['react-native'], Modal: UI, Pressable: UI, VirtualizedList: UI },
+    '@/components/common/CompactTransportButton': defaultModule(Compact),
+    '@/core/player/playInfo': { getList: () => [] },
+    '@/core/player/player': {}, '@/store/player/state': defaultModule({ tempPlayList: [] }),
+    '@/store/player/hook': { usePlayInfo: () => ({ playerListId: null }), usePlayMusicInfo: () => ({}) },
+    '@/components/common/Text': defaultModule(props => e(UI, { ...props, children: null })),
+  }, { global: { app_event: new (require('node:events').EventEmitter)(), state_event: new (require('node:events').EventEmitter)() } }).default
   const Transport = load('src/components/player/Transport.tsx', {
     ...mock,
-    './QueueButton': defaultModule(({ compact }) => e(UI, { testID: 'sonar-' + (compact ? 'mini-' : 'full-') + 'queue' })),
-    '@/store/player/hook': { useIsPlay: () => playing },
+    '@/components/common/CompactTransportButton': defaultModule(Compact),
+    '@/components/common/PlaybackModeButton': defaultModule(Mode), './QueueButton': defaultModule(Queue),
+    '@/store/player/hook': { useIsPlay: () => playing, usePlayMusicInfo: () => ({ musicInfo: selectedTrack ? {id:'local-fixture'} : null }) },
     '@/core/player/player': { playPrev: () => actions.push('prev'), playNext: () => actions.push('next'), togglePlay: () => actions.push('play') },
   }).default
   t.after(() => unmount())
   for (const compact of [true, false]) {
     mount(Transport, { compact, mode: e(UI, { testID: 'sonar-mode' }) })
+    await tick()
     const key = compact ? 'sonar-mini-' : 'sonar-full-'
     assert.equal(nodes.has('sonar-mode'), !compact)
     assert.equal(nodes.has(key + 'queue'), true)
     assert.equal(nodes.has(key + 'next'), !compact)
     assert.equal(nodes.has(key + 'prev'), !compact)
-    for (const id of compact ? ['toggle'] : ['prev', 'toggle', 'next']) {
+    if (compact) {
+      const order = [...nodes.keys()].filter(id => id.startsWith(key))
+      assert.deepEqual(order, ['sonar-mini-mode', 'sonar-mini-toggle', 'sonar-mini-queue'])
+      const trio = order.map(id => nodes.get(id))
+      const surface = trio[0].style
+      for (const item of trio) {
+        assert.deepEqual(item.style, surface)
+        assert.equal(item.style.width, 44)
+        assert.equal(item.style.height, 44)
+        assert.equal(item.accessibilityRole, 'button')
+        assert.equal(item.children.props.rawSize, 18)
+      }
+      assert.equal(trio[0].accessibilityValue.text, 'play_list_order')
+      assert.equal(trio[0].accessibilityHint, 'play_cycle_next_hint')
+      let stopped = 0
+      trio[0].onPress({ stopPropagation() { stopped++ } })
+      await tick()
+      assert.equal(stopped, 1)
+      assert.equal(view.setting['player.togglePlayMethod'], 'random')
+      assert.equal(nodes.get(key + 'mode').accessibilityValue.text, 'play_list_random')
+      assert.equal(nodes.get(key + 'mode').children.props.name, 'list-random')
+      assert.deepEqual(actions, [])
+      click(key + 'toggle')
+      click(key + 'queue')
+      await tick()
+      assert.ok(nodes.has('sonar-queue-empty'))
+      click('sonar-queue-close')
+    } else for (const id of ['prev', 'toggle', 'next']) {
       const item = nodes.get(key + id)
       assert.equal(item.style.width, 44)
       assert.equal(item.style.height, 44)
       assert.equal(item.accessibilityRole, 'button')
-      assert.equal(item.children.props.children.props.rawSize, compact ? 14 : id === 'toggle' ? 28 : 19)
+      assert.equal(item.children.props.children.props.rawSize, id === 'toggle' ? 28 : 19)
       click(key + id)
     }
     assert.equal(nodes.get(key + 'toggle').accessibilityLabel, playing ? 'pause' : 'play')
-    playing = true
+    selectedTrack=false; mount(Transport, { compact, mode: e(UI,{testID:'sonar-mode'}) }); await tick();
+    assert.equal(nodes.get(key+'toggle').disabled,true);assert.equal(nodes.get(key+'toggle').accessibilityState.disabled,true);
+    selectedTrack=true; playing = true
   }
   assert.deepEqual(actions, ['play', 'prev', 'play', 'next'])
 })
@@ -215,6 +275,7 @@ test('RN renderer: open, dismiss, follow list changes, reject stale touches and 
   }
   const Queue = load('src/components/player/QueueButton.tsx', {
     ...mock,
+    '@/components/common/CompactTransportButton': defaultModule(compactButton()),
     'react-native': { ...mock['react-native'], Modal: UI, Pressable: UI, VirtualizedList: UI },
     '@/components/common/Text': defaultModule(props => e(UI, { ...props, children: null })),
     '@/store/player/state': defaultModule(state),
@@ -279,7 +340,7 @@ test('RN renderer: open, dismiss, follow list changes, reject stale touches and 
 
 test('RN renderer: mini has one track line; no elapsed/remaining events or status labels, and keyboard hiding is respected', t => {
   let keyboardShown = false, reach = 0
-  const song = { id: '42', name: 'Autumn', singer: 'Noon' }
+  const song = { id: '42', name: 'Autumn ' + '长标题'.repeat(42), singer: 'Noon' }
   const Title = load('src/components/player/PlayerBar/components/Title.tsx', {
     ...mock,
     '@/navigation': { navigations: { pushPlayDetailScreen() { reach++ } } },
@@ -296,8 +357,12 @@ test('RN renderer: mini has one track line; no elapsed/remaining events or statu
   t.after(() => unmount())
   mount(Bar, { isHome: true })
   const item = nodes.get('sonar-mini-title')
-  assert.equal(item.accessibilityLabel, 'Autumn · Noon')
+  assert.equal(item.accessibilityLabel, song.name + ' · Noon')
   assert.equal(item.children.props.numberOfLines, 1)
+  assert.equal(item.children.props.ellipsizeMode, 'tail')
+  const barChildren = nodes.get('sonar-mini-bar').children
+  assert.equal(barChildren[1].props.style.flex, 1)
+  assert.equal(barChildren[1].props.style.minWidth, 0)
   assert.ok(item.style.minHeight >= 44)
   item.onPress()
   assert.equal(reach, 1)

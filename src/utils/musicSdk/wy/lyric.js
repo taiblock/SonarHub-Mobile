@@ -222,7 +222,7 @@ const parseTools = {
 }
 
 
-// https://github.com/Binaryify/NeteaseCloudMusicApi/pull/1523/files
+// Upstream platform adapter; see NOTICE for attribution.
 // export default songmid => {
 //   const requestObj = httpFetch('https://music.163.com/api/linux/forward', {
 //     method: 'post',
@@ -252,7 +252,7 @@ const parseTools = {
 //   return requestObj
 // }
 
-// https://github.com/lyswhut/lx-music-mobile/issues/370
+// Upstream platform adapter; see NOTICE for attribution.
 const fixTimeLabel = (lrc, tlrc, romalrc) => {
   if (lrc) {
     let newLrc = lrc.replace(/\[(\d{2}:\d{2}):(\d{2})]/g, '[$1.$2]')
@@ -267,7 +267,7 @@ const fixTimeLabel = (lrc, tlrc, romalrc) => {
   return { lrc, tlrc, romalrc }
 }
 
-// https://github.com/Binaryify/NeteaseCloudMusicApi/blob/master/module/lyric_new.js
+// Upstream platform adapter; see NOTICE for attribution.
 export default songmid => {
   const requestObj = eapiRequest('/api/song/lyric/v1', {
     id: songmid,

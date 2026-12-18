@@ -66,16 +66,17 @@ test('sheet checks only change the draft, retain one board, and commit hidden ID
     '@/components/common/HeaderControlButton': defaultModule('Button'),
     '@/components/common/headerControl': load('src/components/common/headerControl.ts', {}),
     '@/components/common/InterfaceDensity': { useInterfaceDensity: () => load('src/components/common/headerControl.ts', {}).densityFor('compact') },
-    '@/store/theme/hook': { useTheme: () => ({}) },
+    '@/store/theme/hook': { useTheme: () => ({}) }, '@/lang': { useI18n: () => key => key },
     '@/core/leaderboardVisibility': visibility,
   }).default
   const all = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }]
   let writes = []
   let closed = 0
+  let started = 0
   let failure = false
   const render = () => {
     index = 0
-    return Screen({ boards: all, hidden: ['c'], active: 'a', onClose: () => { closed++ }, onSave: async ids => {
+    return Screen({ boards: all, hidden: ['c'], active: 'a', onPlayCurrent: () => { started++ }, onClose: () => { closed++ }, onSave: async ids => {
       if (failure) throw Error('disk')
       writes.push(ids)
     } })
@@ -103,6 +104,11 @@ test('sheet checks only change the draft, retain one board, and commit hidden ID
   assert.equal(row(0).props.accessibilityState.checked, true)
   assert.ok(find(render(), n => n.props.children === '至少保留一个榜单'))
   assert.deepEqual(writes, [])
+  btn('play_all').props.onPress()
+  assert.equal(started, 1)
+  assert.equal(closed, 0)
+  assert.deepEqual(writes, [])
+  assert.equal(row(1).props.accessibilityState.checked, false)
   btn('全选').props.onPress()
   assert.ok(all.every((_, i) => row(i).props.accessibilityState.checked))
   btn('只留当前').props.onPress()

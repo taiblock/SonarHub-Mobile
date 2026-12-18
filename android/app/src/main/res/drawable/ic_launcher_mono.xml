@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android adaptation of the original Sonar Hub mark, 2026-12-12. -->
+<!-- Sonar Hub waveform U+F147D from the bundled MaterialCommunityIcons font.
+     Preserve monochrome alpha for Android themed launcher icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="68" android:viewportHeight="68">
-    <group android:translateX="2" android:translateY="2">
-        <path android:fillColor="#00000000" android:strokeWidth="2.5" android:strokeColor="#FFFFFF"
-            android:pathData="M13,32 A19,19 0,1 1,51 32 A19,19 0,1 1,13 32" />
-        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round"
-            android:pathData="M14.4,24.9 A19,19 0,0 1,36 13.4 M49.6,39.1 A19,19 0,0 1,29.4 50.8" />
-        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
-            android:pathData="M24.5,28.5 V35.5 M39.5,28.5 V35.5" />
-        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
-            android:pathData="M32,23 V41" />
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.129107981" android:scaleY="-0.129107981" android:translateX="20.948356808" android:translateY="78.788732394">
+        <path android:fillColor="#FFFFFF" android:pathData="M469 192 427 171 405 149 384 171 363 107 341 171 320 0 299 171 277 128 256 171 235 85 213 171 192 -21 171 171 149 43 128 171 107 149 85 171 43 192 85 213 107 235 128 213 149 341 171 213 192 405 213 213 235 299 256 213 277 256 299 213 320 384 341 213 363 277 384 213 405 235 427 213Z" />
     </group>
 </vector>

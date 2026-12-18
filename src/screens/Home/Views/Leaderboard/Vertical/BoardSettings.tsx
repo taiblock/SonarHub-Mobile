@@ -7,17 +7,20 @@ import HeaderControlButton from '@/components/common/HeaderControlButton'
 import { useTheme } from '@/store/theme/hook'
 import { visibleLeaderboardBoards } from '@/core/leaderboardVisibility'
 import type { BoardItem } from '@/store/leaderboard/state'
+import { useI18n } from '@/lang'
 
 interface Props {
   boards: BoardItem[]
   hidden?: readonly string[]
   active: string
   onClose: () => void
+  onPlayCurrent?: () => void
   onSave: (ids: string[]) => Promise<void>
 }
 
-export default ({ boards, hidden, active, onClose, onSave }: Props) => {
+export default ({ boards, hidden, active, onClose, onPlayCurrent, onSave }: Props) => {
   const theme = useTheme()
+  const t = useI18n()
   const density = useInterfaceDensity()
   const [shown, setShown] = useState(() => new Set(visibleLeaderboardBoards(boards, hidden).map(item => item.id)))
   const [saving, setSaving] = useState(false)
@@ -55,6 +58,8 @@ export default ({ boards, hidden, active, onClose, onSave }: Props) => {
       <View style={styles.actions}>
         <HeaderControlButton label="全选" onPress={() => { if (!saving) { setShown(new Set(boards.map(item => item.id))); setNotice('') } }} />
         {active ? <HeaderControlButton label="只留当前" onPress={() => { if (!saving) { setShown(new Set([active])); setNotice('') } }} /> : null}
+        {active && onPlayCurrent ? <HeaderControlButton label={t('play_all')} testID="sonar-board-settings-play-all"
+          onPress={() => { if (!saving) onPlayCurrent() }} /> : null}
       </View>
     </View>
   )

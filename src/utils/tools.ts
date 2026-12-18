@@ -3,7 +3,7 @@ import { Platform, ToastAndroid, BackHandler, Linking, Dimensions, Alert, Appear
 // import ExtraDimensions from 'react-native-extra-dimensions-android'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { storageDataPrefix } from '@/config/constant'
-import { gzipFile, readFile, temporaryDirectoryPath, unGzipFile, unlink, writeFile } from '@/utils/fs'
+import { gzipFile, readFile, rename, temporaryDirectoryPath, unGzipFile, unlink, writeFile } from '@/utils/fs'
 import { getSystemLocales, isIgnoringBatteryOptimization, isNotificationsEnabled, requestNotificationPermission, requestIgnoreBatteryOptimization, shareText } from '@/utils/nativeModules/utils'
 import musicSdk from '@/utils/musicSdk'
 import { getData, removeData, saveData } from '@/plugins/storage'
@@ -151,37 +151,48 @@ export const exitApp = () => {
   BackHandler.exitApp()
 }
 
+let backupSequence = 0
+const pendingPaths = new Set<string>()
+const backupTag = () => 'sonar-backup-' + Date.now() + '-' + (++backupSequence)
+const temporaryBackup = () => temporaryDirectoryPath + '/' + backupTag() + '.json'
+
 export const handleSaveFile = async(path: string, data: any) => {
-  // if (!path.endsWith('.json')) path += '.json'
-  // const buffer = gzip(data)
-  const tempFilePath = `${temporaryDirectoryPath}/tempFile.json`
-  await writeFile(tempFilePath, JSON.stringify(data))
-  await gzipFile(tempFilePath, path)
-  await unlink(tempFilePath)
+  if (pendingPaths.has(path)) throw Error('Backup in progress')
+  pendingPaths.add(path)
+  const temp = temporaryBackup()
+  // System DocumentsProviders create a document via their own API. Their
+  // storage identity is not a pathname, so do not simulate a file rename.
+  const stage = path.includes('://') ? null : path + '.' + backupTag() + '.tmp'
+  try {
+    // Capture a stable snapshot before yielding. Never clone the full object graph.
+    await writeFile(temp, JSON.stringify(data))
+    await gzipFile(temp, stage ?? path)
+    if (stage && !await rename(stage, path.slice(path.lastIndexOf('/') + 1))) {
+      throw Error('Could not commit backup')
+    }
+  } finally {
+    await unlink(temp).catch(() => {})
+    if (stage) await unlink(stage).catch(() => {})
+    pendingPaths.delete(path)
+  }
 }
 export const handleReadFile = async<T = unknown>(path: string): Promise<T> => {
-  let isJSON = path.endsWith('.json')
-  let data
-  if (isJSON) {
-    data = await readFile(path)
+  if (pendingPaths.has(path)) throw Error('Backup in progress')
+  let contents: string
+  if (path.toLowerCase().endsWith('.json')) {
+    contents = await readFile(path)
   } else {
-    const tempFilePath = `${temporaryDirectoryPath}/tempFile.json`
-    await unGzipFile(path, tempFilePath)
-    data = await readFile(tempFilePath)
-    await unlink(tempFilePath)
-  }
-  data = JSON.parse(data)
-
-  // 修复PC v1.14.0出现的导出数据被序列化两次的问题
-  if (typeof data != 'object') {
+    const temp = temporaryBackup()
     try {
-      data = JSON.parse(data as string)
-    } catch (err) {
-      return data
+      await unGzipFile(path, temp)
+      contents = await readFile(temp)
+    } finally {
+      await unlink(temp).catch(() => {})
     }
   }
-
-  return data
+  const data = JSON.parse(contents)
+  // PC 1.14.0 serialized some backups twice.
+  return (typeof data === 'string' ? JSON.parse(data) : data) as T
 }
 
 export const confirmDialog = async({

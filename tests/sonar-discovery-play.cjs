@@ -18,7 +18,8 @@ function playback() {
   }
   const handlers = load('src/core/discoveryPlayback.ts', {
     '@/config/constant': { LIST_IDS: { TEMP: 'temp' } },
-    '@/utils/tools': { toast: text => warnings.push(text) },
+    '@/utils/tools': { toast: text => warnings.push(text), assertApiSupport: () => true },
+    './collectionOrder': { setOrderedPlayback() {} },
     '@/store/player/state': defaultModule(player),
     '@/store/list/state': defaultModule(lists),
     './list': { setTempList: async(id, list) => { lists.tempListMeta.id = id; writes.push([id, list.map(s => s.id)]) } },

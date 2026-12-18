@@ -29,6 +29,8 @@ import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.WritableNativeArray;
 
 import java.io.File;
+import java.util.Collections;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -49,6 +51,11 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   @Override
   public String getName() {
     return "UtilsModule";
+  }
+
+  @Override
+  public Map<String, Object> getConstants() {
+    return Collections.<String, Object>singletonMap("applicationId", reactContext.getPackageName());
   }
 
   @ReactMethod

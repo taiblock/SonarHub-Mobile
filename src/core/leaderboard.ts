@@ -50,3 +50,19 @@ export const getListDetailAll = async(id: string, isRefresh = false) => {
   const [source, bangId] = id.split('__') as [LX.OnlineSource, string]
   return details.all(source, bangId, isRefresh)
 }
+
+export const chartMessageKey = (error: unknown) => {
+  const code = (error as { code?: unknown } | null)?.code
+  switch (code) {
+    case 'chart_access':
+    case 'chart_missing':
+    case 'chart_busy':
+    case 'chart_network':
+    case 'chart_timeout':
+    case 'chart_format':
+    case 'chart_rejected':
+      return code
+    default:
+      return 'list_error'
+  }
+}

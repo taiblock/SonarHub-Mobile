@@ -1,12 +1,9 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import OnlineList, { type OnlineListType, type OnlineListProps } from '@/components/OnlineList'
-import { getListDetail, setListDetail, setListDetailInfo } from '@/core/leaderboard'
+import { chartMessageKey, getListDetail, setListDetail, setListDetailInfo } from '@/core/leaderboard'
 import boardState from '@/store/leaderboard/state'
 import { handlePlay } from './listAction'
-import Button from '@/components/common/Button'
-import Text from '@/components/common/Text'
-import { startInOrder } from '@/core/collectionOrder'
 
 // export type MusicListProps = Pick<OnlineListProps,
 // 'onLoadMore'
@@ -16,40 +13,69 @@ import { startInOrder } from '@/core/collectionOrder'
 
 export interface MusicListType {
   loadList: (source: LX.OnlineSource, listId: string) => void
+  playAll: (source: LX.OnlineSource, listId: string) => void
 }
 
 export default forwardRef<MusicListType, {}>((props, ref) => {
   const listRef = useRef<OnlineListType>(null)
   const isUnmountedRef = useRef(false)
   const requestRef = useRef(0)
-  useImperativeHandle(ref, () => ({
-    async loadList(source, id) {
-      const request = ++requestRef.current
-      const listDetailInfo = boardState.listDetailInfo
-      if (listDetailInfo.id == id && listDetailInfo.source == source && listDetailInfo.list.length) {
-        listRef.current?.setList(listDetailInfo.list)
-        listRef.current?.setStatus(listDetailInfo.maxPage <= listDetailInfo.page ? 'end' : 'idle')
-      } else {
-        listRef.current?.setList([])
-        listRef.current?.setStatus('loading')
-        const page = 1
-        setListDetailInfo(id)
-        return getListDetail(id, page).then((listDetail) => {
-          if (isUnmountedRef.current || request !== requestRef.current) return
-          const result = setListDetail(listDetail, id, page)
-          if (isUnmountedRef.current) return
-          requestAnimationFrame(() => {
-            if (isUnmountedRef.current || request !== requestRef.current) return
-            listRef.current?.setList(result.list)
-            listRef.current?.setStatus(boardState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
-          })
-        }).catch(() => {
-          if (isUnmountedRef.current || request !== requestRef.current) return
-          listRef.current?.setStatus('error')
-        })
+  const loadingRef = useRef(false)
+  const retryPageRef = useRef(0)
+
+  const loadPage = async(id: string, page: number, mode: 'open' | 'refresh' | 'more') => {
+    const request = ++requestRef.current
+    const current = () => !isUnmountedRef.current && request === requestRef.current && boardState.listDetailInfo.id === id
+    loadingRef.current = true
+    retryPageRef.current = 0
+    listRef.current?.setStatus(mode === 'refresh' ? 'refreshing' : 'loading')
+    try {
+      const detail = await getListDetail(id, page, mode === 'refresh')
+      if (!current()) return
+      const result = setListDetail(detail, id, page)
+      const render = () => {
+        if (!current()) return
+        loadingRef.current = false
+        listRef.current?.setList(result.list, page > 1)
+        if (!result.list.length) {
+          retryPageRef.current = 1
+          listRef.current?.setStatus('empty', { key: 'chart_empty_retry' })
+        } else {
+          listRef.current?.setStatus(result.maxPage <= page ? 'end' : 'idle')
+        }
       }
+      if (mode === 'open') requestAnimationFrame(render)
+      else render()
+    } catch (error) {
+      if (!current()) return
+      loadingRef.current = false
+      retryPageRef.current = page
+      listRef.current?.setStatus('error', {
+        key: chartMessageKey(error),
+        atTop: page === 1 && !!boardState.listDetailInfo.list.length,
+      })
+    }
+  }
+
+  useImperativeHandle(ref, () => ({
+    playAll(source, id) {
+      const current = boardState.listDetailInfo
+      if (isUnmountedRef.current || !id || current.id !== id || current.source !== source) return
+      void handlePlay(id, current.list, 0, 'current')
     },
-  }), [])
+    async loadList(source, id) {
+      const detail = boardState.listDetailInfo
+      if (detail.id === id && detail.source === source && detail.list.length) {
+        if (loadingRef.current || retryPageRef.current) return
+        listRef.current?.setList(detail.list)
+        listRef.current?.setStatus(detail.maxPage <= detail.page ? 'end' : 'idle')
+        return
+      }
+      listRef.current?.setList([])
+      setListDetailInfo(id)
+      return loadPage(id, 1, 'open')
+    },
+  }))
 
   useEffect(() => {
     isUnmountedRef.current = false
@@ -68,34 +94,16 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
     void handlePlay(listDetailInfo.id, listDetailInfo.list, index)
   }
   const handleRefresh: OnlineListProps['onRefresh'] = () => {
-    const page = 1
-    const id = boardState.listDetailInfo.id
-    const request = ++requestRef.current
-    listRef.current?.setStatus('refreshing')
-    getListDetail(id, page, true).then((listDetail) => {
-      if (isUnmountedRef.current || request !== requestRef.current || boardState.listDetailInfo.id !== id) return
-      const result = setListDetail(listDetail, id, page)
-      listRef.current?.setList(result.list)
-      listRef.current?.setStatus(boardState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
-    }).catch(() => {
-      if (isUnmountedRef.current || request !== requestRef.current || boardState.listDetailInfo.id !== id) return
-      listRef.current?.setStatus('error')
-    })
+    const { id } = boardState.listDetailInfo
+    if (!id || isUnmountedRef.current) return
+    void loadPage(id, 1, 'refresh')
   }
   const handleLoadMore: OnlineListProps['onLoadMore'] = () => {
-    listRef.current?.setStatus('loading')
-    const id = boardState.listDetailInfo.id
-    const request = ++requestRef.current
-    const page = boardState.listDetailInfo.list.length ? boardState.listDetailInfo.page + 1 : 1
-    getListDetail(id, page).then((listDetail) => {
-      if (isUnmountedRef.current || request !== requestRef.current || boardState.listDetailInfo.id !== id) return
-      const result = setListDetail(listDetail, id, page)
-      listRef.current?.setList(result.list, true)
-      listRef.current?.setStatus(boardState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
-    }).catch(() => {
-      if (isUnmountedRef.current || request !== requestRef.current || boardState.listDetailInfo.id !== id) return
-      listRef.current?.setStatus('error')
-    })
+    const detail = boardState.listDetailInfo
+    if (!detail.id || loadingRef.current || isUnmountedRef.current) return
+    const page = retryPageRef.current || (detail.list.length ? detail.page + 1 : 1)
+    if (page > detail.maxPage && page > 1) return
+    void loadPage(detail.id, page, page === 1 ? 'refresh' : 'more')
   }
 
   return <OnlineList
@@ -103,12 +111,7 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
     onPlayList={handlePlayList}
     onRefresh={handleRefresh}
     onLoadMore={handleLoadMore}
-    ListHeaderComponent={<Button style={{ paddingVertical: 8 }} onPress={() => {
-      const { id, list } = boardState.listDetailInfo
-      if (id) startInOrder(() => handlePlay(id, list))
-    }}><Text style={{ textAlign: 'center' }}>{global.i18n.t('play_list_order')}</Text></Button>}
     checkHomePagerIdle
     rowType='medium'
    />
 })
-

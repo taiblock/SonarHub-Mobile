@@ -8,6 +8,7 @@ export const useSourceColors = () => {
   const theme = useTheme()
   return {
     page: theme['c-content-background'],
+    panel: theme.isDark ? '#252931' : '#F7F8FA',
     ink: theme['c-font'],
     line: theme['c-border-background'],
     input: theme['c-primary-input-background'],
@@ -34,7 +35,7 @@ export const SourceButton = ({ label, icon, onPress, kind = 'soft', disabled = f
 }) => {
   const palette = useSourceColors()
   const color = kind === 'danger' ? palette.danger : kind === 'primary' ? '#FFFFFF' : palette.accent
-  const backgroundColor = kind === 'primary' ? palette.solid : kind === 'soft' ? palette.tint : 'transparent'
+  const backgroundColor = kind === 'primary' ? palette.solid : kind === 'soft' ? palette.tint : kind === 'danger' ? palette.panel : 'transparent'
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={hint ?? label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
@@ -49,7 +50,7 @@ export const SourceButton = ({ label, icon, onPress, kind = 'soft', disabled = f
 }
 
 const styles = StyleSheet.create({
-  button: { minWidth: 54, minHeight: 44, justifyContent: 'center', flexShrink: 1 },
+  button: { minWidth: 56, minHeight: 48, justifyContent: 'center', flexShrink: 1 },
   full: { flex: 1 },
   large: { minHeight: 44 },
   surface: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: headerControlMetrics.radius, minHeight: headerControlMetrics.visualHeight, paddingHorizontal: 10, paddingVertical: 4 },

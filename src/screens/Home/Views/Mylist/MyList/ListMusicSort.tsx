@@ -1,3 +1,4 @@
+// Modified by Sonar Hub contributors, 2026-12-16. See NOTICE.
 import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
 import Text from '@/components/common/Text'
@@ -7,6 +8,7 @@ import { useI18n } from '@/lang'
 import CheckBox from '@/components/common/CheckBox'
 import { getListMusics, setFetchingListStatus, updateListMusicPosition } from '@/core/list'
 import { sortListMusicInfo } from './utils'
+import { log } from '@/utils/log'
 
 const Title = ({ title }: {
   title: string
@@ -42,7 +44,7 @@ const CheckBoxItem = <T extends FieldName | FieldType>({ id, isActive, disabled,
       onChange={() => { change(id) }} need />
   )
 }
-const Form = forwardRef<FormType, {}>((props, ref) => {
+const Form = forwardRef<FormType, { busy: boolean }>(({ busy }, ref) => {
   const t = useI18n()
   const [name, setName] = useState<FieldName>()
   const [type, setType] = useState<FieldType>()
@@ -61,13 +63,13 @@ const Form = forwardRef<FormType, {}>((props, ref) => {
       <View style={styles.formSection}>
         <Text>{t('list_sort_modal_by_field')}</Text>
         <View style={styles.formList}>
-          {fieldNames.map(n => <CheckBoxItem key={n} id={n} isActive={name == n} change={setName} disabled={type == 'random'} />)}
+          {fieldNames.map(n => <CheckBoxItem key={n} id={n} isActive={name == n} change={setName} disabled={busy || type === 'random'} />)}
         </View>
       </View>
       <View style={styles.formSection}>
         <Text>{t('list_sort_modal_by_type')}</Text>
         <View style={styles.formList}>
-          {fieldTypes.map(n => <CheckBoxItem key={n} id={n} isActive={type == n} change={setType} />)}
+          {fieldTypes.map(n => <CheckBoxItem key={n} id={n} isActive={type == n} change={setType} disabled={busy} />)}
         </View>
       </View>
     </View>
@@ -96,12 +98,18 @@ export default forwardRef<ListMusicSortType, {}>((props, ref) => {
   const selectedListInfo = useRef<LX.List.MyListInfo>(initSelectInfo as LX.List.MyListInfo)
   const formTypeRef = useRef<FormType>(null)
   const [visible, setVisible] = useState(false)
+  const running = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [sortNote, setSortNote] = useState('')
+  const t = useI18n()
 
   const handleShow = () => {
     alertRef.current?.setVisible(true)
   }
   useImperativeHandle(ref, () => ({
     show(listInfo) {
+      if (running.current) return
+      setSortNote('')
       setTitle(listInfo.name)
       selectedListInfo.current = listInfo
       if (visible) handleShow()
@@ -115,21 +123,40 @@ export default forwardRef<ListMusicSortType, {}>((props, ref) => {
   }))
 
   const handleSort = async() => {
-    const [name, type] = formTypeRef.current!.getForm()
-    // console.log(type, name)
-    if (!type || (!name && type != 'random')) return
+    const form = formTypeRef.current?.getForm()
+    if (running.current || !form) return
+    const [name, type] = form
+    if (!type || (!name && type !== 'random')) return
     const id = selectedListInfo.current.id
-    let list = [...(await getListMusics(id))]
+    running.current = true
+    setBusy(true)
+    setSortNote(t('sonar_sort_busy'))
     setFetchingListStatus(id, true)
-    requestAnimationFrame(() => {
-      void InteractionManager.runAfterInteractions(() => {
-        list = sortListMusicInfo(list, type, name!, global.i18n.locale)
-        void updateListMusicPosition(id, 0, list.map(m => m.id))
-        setFetchingListStatus(id, false)
+    try {
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => {
+          void InteractionManager.runAfterInteractions(() => { resolve() })
+        })
       })
-    })
-
-    alertRef.current?.setVisible(false)
+      const list = [...(await getListMusics(id))]
+      const previous = list.map(m => m.id)
+      const sorted = sortListMusicInfo(list, type, name!, global.i18n.locale)
+      const current = await getListMusics(id)
+      if (current.length !== previous.length || current.some((row, i) => row.id !== previous[i])) {
+        setSortNote(t('sonar_sort_changed'))
+        return
+      }
+      const ids = sorted.map(m => m.id)
+      if (ids.some((key, i) => key !== previous[i])) await updateListMusicPosition(id, 0, ids)
+      alertRef.current?.setVisible(false)
+    } catch (err) {
+      log.error(err)
+      setSortNote(t('sonar_sort_failed'))
+    } finally {
+      setFetchingListStatus(id, false)
+      running.current = false
+      setBusy(false)
+    }
   }
 
   return (
@@ -137,10 +164,15 @@ export default forwardRef<ListMusicSortType, {}>((props, ref) => {
       ? <ConfirmAlert
           ref={alertRef}
           onConfirm={handleSort}
+          disabledConfirm={busy}
+          disabledCancel={busy}
+          bgHide={!busy}
+          keyHide={!busy}
         >
           <View style={styles.renameContent}>
             <Title title={title} />
-            <Form ref={formTypeRef} />
+            <Form ref={formTypeRef} busy={busy} />
+            {!!sortNote && <View accessibilityLiveRegion="polite" style={styles.status}><Text>{sortNote}</Text></View>}
           </View>
         </ConfirmAlert>
       : null
@@ -159,6 +191,7 @@ const styles = createStyle({
     // paddingTop: 15,
     paddingBottom: 25,
   },
+  status: { marginTop: 8 },
   formSection: {
     marginBottom: 15,
   },

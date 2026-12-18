@@ -17,7 +17,7 @@ const albumKey = (music: LX.Music.MusicInfo) => {
 
 export const canPlayAlbum = (music: LX.Music.MusicInfo) => albumKey(music) !== null
 
-export const playAlbum = async(music: LX.Music.MusicInfo) => {
+export const playAlbum = async(music: LX.Music.MusicInfo, ordered = false) => {
   const id = albumKey(music)
-  if (id && music.source !== 'local') await playSourcePlaylist(music.source, id)
+  if (id && music.source !== 'local') await playSourcePlaylist(music.source, id, undefined, 0, false, ordered)
 }
