@@ -156,10 +156,10 @@ test('RN renderer: the compact strip mounts mode, play/pause and queue in order;
       const surface = trio[0].style
       for (const item of trio) {
         assert.deepEqual(item.style, surface)
-        assert.equal(item.style.width, 44)
-        assert.equal(item.style.height, 44)
+        assert.equal(item.style.width, 48)
+        assert.equal(item.style.height, 48)
         assert.equal(item.accessibilityRole, 'button')
-        assert.equal(item.children.props.rawSize, 18)
+        assert.equal(item.children.props.rawSize, item.testID === 'sonar-mini-toggle' ? 23 : 21)
       }
       assert.equal(trio[0].accessibilityValue.text, 'play_list_order')
       assert.equal(trio[0].accessibilityHint, 'play_cycle_next_hint')
@@ -178,10 +178,10 @@ test('RN renderer: the compact strip mounts mode, play/pause and queue in order;
       click('sonar-queue-close')
     } else for (const id of ['prev', 'toggle', 'next']) {
       const item = nodes.get(key + id)
-      assert.equal(item.style.width, 44)
-      assert.equal(item.style.height, 44)
+      assert.equal(item.style.width, 48)
+      assert.equal(item.style.height, 48)
       assert.equal(item.accessibilityRole, 'button')
-      assert.equal(item.children.props.children.props.rawSize, id === 'toggle' ? 28 : 19)
+      assert.equal(item.children.props.children.props.rawSize, id === 'toggle' ? 30 : 21)
       click(key + id)
     }
     assert.equal(nodes.get(key + 'toggle').accessibilityLabel, playing ? 'pause' : 'play')
@@ -293,8 +293,8 @@ test('RN renderer: open, dismiss, follow list changes, reject stale touches and 
   }
   t.after(() => unmount())
   mount(Queue, { compact: true })
-  assert.equal(nodes.get('sonar-mini-queue').style.width, 44)
-  assert.equal(nodes.get('sonar-mini-queue').style.height, 44)
+  assert.equal(nodes.get('sonar-mini-queue').style.width, 48)
+  assert.equal(nodes.get('sonar-mini-queue').style.height, 48)
   assert.equal(rows(), undefined)
   click('sonar-mini-queue')
   await tick()
@@ -465,4 +465,53 @@ test('RN renderer: a late motion preference cannot override the latest system si
   unmount()
   await tick()
   assert.equal(removed, true)
+})
+
+test('RN renderer: start at the actual share entry, no navigation until confirmed, dismiss invalidates clipboard work', async t => {
+  const root = 'src/screens/Home/Views/SongList/HeaderBar/OpenList/'
+  let readClipboard = 0, dismiss = 0
+  const requests = []
+  const clipboard = pending()
+  const component = (testID, props) => e(UI, { ...props, testID, children: null })
+  const Modal = load(root + 'Modal.tsx', {
+    react: React, 'react/jsx-runtime': jsx,
+    'react-native': { Keyboard: { dismiss() { dismiss++ } }, StyleSheet: { hairlineWidth: 1, create: x => x },
+      View: UI, Pressable: UI, Modal: UI, KeyboardAvoidingView: UI },
+    '@react-native-clipboard/clipboard': defaultModule({ getString() { readClipboard++; return clipboard.promise } }),
+    '@/components/common/Input': defaultModule(props => component('share-input', props)),
+    '@/components/common/Text': defaultModule(noop),
+    '@/components/common/headerControl': { headerControlMetrics: { sheetRadius: 12, radius: 6 } },
+    '@/screens/Home/Views/Setting/settings/Basic/UserApiEditModal/sourceUi': {
+      SourceButton(props) { return component(props.label, props) }, useSourceColors: () => ({}) },
+    './sharedPlaylist': load(root + 'sharedPlaylist.ts', {}),
+  }).default
+  const launcher = load(root + 'index.tsx', {
+    react: React, 'react/jsx-runtime': jsx,
+    './Modal': defaultModule(Modal),
+    '@/components/common/HeaderControlButton': defaultModule(UI),
+    '@/navigation': { navigations: { pushSonglistDetailScreen(home, {id, source}) { requests.push({home, id, source}) } } },
+    '@/store/common/state': defaultModule({ componentIds: { home: 'test-home' } }),
+  }).default
+  t.after(() => unmount())
+  mount(launcher, {})
+  assert.equal(nodes.has('share-input'), false)
+  click('sonar-open-shared-playlist'); await tick()
+  assert.equal(readClipboard, 0)
+  assert.equal(nodes.get('打开').disabled, true)
+  nodes.get('share-input').onChangeText('https://music.163.com.example.invalid/playlist?id=123'); await tick()
+  assert.equal(nodes.get('打开').disabled, true)
+  assert.deepEqual(requests, [])
+  click('粘贴'); assert.equal(readClipboard, 1)
+  click('取消'); await tick()
+  clipboard.resolve('https://y.qq.com/n/ryqq/playlist/888'); await tick()
+  click('sonar-open-shared-playlist'); await tick()
+  assert.equal(nodes.get('share-input').value, '')
+  assert.deepEqual(requests, [])
+  nodes.get('share-input').onChangeText('https://music.163.com/#/playlist?id=123'); await tick()
+  assert.equal(nodes.get('打开').disabled, false)
+  assert.deepEqual(requests, [])
+  click('打开'); await tick()
+  assert.deepEqual(requests, [{home: 'test-home', id: '123', source: 'wy'}])
+  assert.equal(nodes.has('share-input'), false)
+  assert.equal(dismiss, 2)
 })

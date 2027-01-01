@@ -7,6 +7,7 @@ import Source from './Source'
 import SourceName from './SourceName'
 import Language from './Language'
 import InterfaceDensity from './InterfaceDensity'
+import ApplicationIconPicker from './ApplicationIconPicker'
 import ShareType from './ShareType'
 import IsStartupAutoPlay from './IsStartupAutoPlay'
 import IsStartupPushPlayDetailScreen from './IsStartupPushPlayDetailScreen'
@@ -22,6 +23,7 @@ export default memo(() => {
 
   return (
     <Section title={t('setting_basic')}>
+      <ApplicationIconPicker />
       <IsStartupAutoPlay />
       <IsStartupPushPlayDetailScreen />
       <IsAutoHidePlayBar />

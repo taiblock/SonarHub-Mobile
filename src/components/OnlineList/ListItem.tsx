@@ -44,6 +44,7 @@ export default memo(({ item, index, showSource, onPress, onLongPress, onShowMenu
   isShowInterval: boolean
 }) => {
   const theme = useTheme()
+  const t = useI18n()
 
   const isSelected = selectedList.includes(item)
 
@@ -63,19 +64,21 @@ export default memo(({ item, index, showSource, onPress, onLongPress, onShowMenu
   return (
     <View style={{ ...styles.listItem, width: rowInfo.rowWidth, height: ITEM_HEIGHT, backgroundColor: isSelected ? theme['c-primary-background-hover'] : 'rgba(0,0,0,0)' }}>
       <TouchableOpacity style={styles.listItemLeft} onPress={() => { onPress(item, index) }} onLongPress={() => { onLongPress(item, index) }}>
-        <Text style={styles.sn} size={13} color={theme['c-300']}>{index + 1}</Text>
-        <Image url={item.meta.picUrl} fadeDuration={0} style={styles.cover} />
+        <Text style={styles.sn} size={13} color={theme['c-700']}>{index + 1}</Text>
+        <Image url={item.meta.picUrl} songPlaceholder fadeDuration={0} style={styles.cover} />
         <View style={styles.itemInfo}>
           <Text numberOfLines={1}>{item.name}</Text>
           <View style={styles.listItemSingle}>
-            { tagInfo.type ? <Badge type={tagInfo.type}>{tagInfo.text}</Badge> : null }
+            { item.meta.chartOnly
+              ? <Text size={10} color={theme['c-700']} style={styles.chartBadge}>{t('chart_preview_badge')}</Text>
+              : tagInfo.type ? <Badge type={tagInfo.type}>{tagInfo.text}</Badge> : null }
             { showSource ? <Badge type="tertiary">{item.source}</Badge> : null }
-            <Text style={styles.listItemSingleText} size={11} color={theme['c-500']} numberOfLines={1}>{singer}</Text>
+            <Text style={styles.listItemSingleText} size={11} color={theme['c-700']} numberOfLines={1}>{singer}</Text>
           </View>
         </View>
         {
           isShowInterval ? (
-            <Text size={12} color={theme['c-250']} numberOfLines={1}>{item.interval}</Text>
+            <Text size={12} style={styles.duration} color={theme['c-700']} numberOfLines={1}>{item.interval}</Text>
           ) : null
         }
       </TouchableOpacity>
@@ -125,6 +128,8 @@ const styles = createStyle({
     marginRight: 10,
   },
   itemInfo: {
+    flexBasis: 0,
+    minWidth: 0,
     flexGrow: 1,
     flexShrink: 1,
     paddingRight: 2,
@@ -167,6 +172,8 @@ const styles = createStyle({
     flexBasis: 'auto',
     justifyContent: 'center',
   },
+  duration: { flexShrink: 0 },
+  chartBadge: { flexShrink: 0, marginRight: 5 },
   moreButton: {
     height: '80%',
     paddingLeft: 16,

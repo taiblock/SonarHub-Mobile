@@ -28,9 +28,9 @@ export default ({ isHome }: { isHome: boolean }) => {
     <TouchableOpacity testID="sonar-mini-title" accessibilityRole="button" disabled={!id}
       accessibilityLabel={id && singer ? title + ' · ' + singer : title}
       style={styles.container} onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7}>
-      <Text numberOfLines={1} ellipsizeMode="tail" size={14} style={styles.title} color={id ? theme['c-font'] : theme['c-font-label']}>
+      <Text numberOfLines={1} ellipsizeMode="tail" size={14} style={styles.title} color={id ? theme['c-font'] : theme['c-700']}>
         {title}
-        {id && singer ? <Text size={12} style={styles.singer} color={theme['c-font-label']}>{'  ·  ' + singer}</Text> : null}
+        {id && singer ? <Text size={12} style={styles.singer} color={theme['c-700']}>{'  ·  ' + singer}</Text> : null}
       </Text>
     </TouchableOpacity>
   )

@@ -130,7 +130,7 @@ test('no subscriptions, both manual import routes, back dismissal and both contr
   assert.notEqual(ui.useSourceColors().secondary, light.secondary)
   const imports = fixtureApp().component('ImportBtn')()
   assert.equal(find(imports, 'Button', '本地导入').disabled, false)
-  assert.equal(find(imports, 'Button', '在线导入').disabled, false)
+  assert.equal(find(imports, 'Button', '脚本直链').disabled, false)
 })
 
 test('failed removal and cancellation keep selection; success does not run an unrelated custom script', async () => {
@@ -173,7 +173,7 @@ test('filter is reversible, empty state has an entry point, 20-source limit enfo
   assert.equal(find(render(), 'SearchField').value, '')
   assert.equal(await actions.handleImportScript('not run'), false)
   assert.equal(log.imports.length, 0)
-  assert.equal(find(fixtureApp(Array(20).fill(fixture('A'))).component('ImportBtn')(), 'Button', '在线导入').disabled, true)
+  assert.equal(find(fixtureApp(Array(20).fill(fixture('A'))).component('ImportBtn')(), 'Button', '脚本直链').disabled, true)
   assert.match(text(fixtureApp().component('List')()), /手动导入/)
 })
 
@@ -465,7 +465,7 @@ test('individual installed check reads only that script and does not enable or p
 test('public GitHub listing uses only the generated API URL and waits for explicit script selection', async () => {
   const app = fixtureApp()
   const view = online(app)
-  find(view.render(), 'Pressable', '目录').onPress()
+  find(view.render(), 'Pressable', '在线收集').onPress()
   find(view.render(), 'Input', '公开 GitHub 仓库').onChangeText(fakeRepo)
   find(view.render(), 'Input', '公开分支').onChangeText('stable')
   find(view.render(), 'Input', '仓库子目录').onChangeText('public')
@@ -504,7 +504,7 @@ test('GitHub catalog rejects credentials, traversal, malformed paths and reports
 
 async function sourcePanel(app, names) {
   const v = online(app)
-  find(v.render(), 'Pressable', '目录').onPress()
+  find(v.render(), 'Pressable', '在线收集').onPress()
   find(v.render(), 'Input', '公开 GitHub 仓库').onChangeText(fakeRepo)
   app.control.fetch = async () => JSON.stringify(names.map(name => ({type:'file', name:name+'.js', path:name+'.js', size:70})))
   await find(v.render(),'Button','拉取目录').onPress()
@@ -527,7 +527,7 @@ test('catalog run reports file checks, declared retirement and temporary failure
     return sample
   }
   await find(v.render(),'Button','开始检测').onPress()
-  assert.match(text(v.render()), /总数 4.*格式通过 1.*已失效 1.*异常 2.*待检 0/s)
+  assert.match(text(v.render()), /4已列出.*1语法通过.*1已失效.*2异常.*0待检/s)
   assert.doesNotMatch(text(v.render()), /secret response/)
   assert.deepEqual(app.log.imports,[]); assert.deepEqual(app.log.switches,[]); assert.deepEqual(app.log.confirms,[])
   assert.equal(app.log.net.length,5)
@@ -546,7 +546,7 @@ test('catalog stop cancels in-flight I/O, preserves completed counts and rejects
   find(v.render(),'Button','停止检测').onPress()
   d.resolve(sample); await job
   assert.equal(app.log.cancelled,1)
-  assert.match(text(v.render()), /总数 3.*格式通过 1.*已失效 0.*异常 0.*待检 2/s)
+  assert.match(text(v.render()), /3已列出.*1语法通过.*0已失效.*0异常.*2待检/s)
   assert.equal(app.log.net.length,3)
   assert.deepEqual(app.log.imports,[])
 })
@@ -568,7 +568,7 @@ test('online import opens without a keyboard and keeps the directory form behind
   assert.notEqual(linkBox.autoFocus,true)
   assert(!nodes(v.render()).some(x=>x.type==='Input' && x.props.accessibilityLabel==='公开 GitHub 仓库'))
   assert.equal(find(v.render(),'Button','检查链接').kind,'primary')
-  find(v.render(),'Pressable','目录').onPress()
+  find(v.render(),'Pressable','在线收集').onPress()
   assert(!nodes(v.render()).some(x=>x.type==='Input' && x.props.accessibilityLabel==='脚本网址'))
   assert.equal(find(v.render(),'Button','拉取目录').kind,'primary')
 })
@@ -620,7 +620,7 @@ test('source controls use 48 dp hit areas, expandable captions, and one tab stop
 test('mode switch does not trigger a fetch, and returning to direct entry retains input',()=>{
   const app=fixtureApp(), v=online(app)
   find(v.render(),'Input','脚本网址').onChangeText(link)
-  find(v.render(),'Pressable','目录').onPress()
+  find(v.render(),'Pressable','在线收集').onPress()
   find(v.render(),'Input','公开 GitHub 仓库').onChangeText(fakeRepo)
   find(v.render(),'Pressable','脚本直链').onPress()
   assert.equal(find(v.render(),'Input','脚本网址').value,link)
@@ -645,4 +645,76 @@ test('release: static check neither executes source nor claims playback; in-flig
   app.control.parse = () => deferred.promise
   const job=v.submit(link); await tick();v.close();deferred.resolve('ok');await job
   assert.equal(app.log.imports.length,0); assert.equal(app.log.confirms.length,0)
+})
+
+test('refresh timeout preserves the last checked directory until a replacement succeeds, and does not leak diagnostics', async()=>{
+ const app=fixtureApp(),v=await sourcePanel(app,['first','second'])
+ app.control.fetch=async()=>sample
+ await find(v.render(),'Button','开始检测').onPress()
+ let page=v.render()
+ assert.match(text(page),/first.js.*语法通过 · 未试播/s)
+ const prior=app.log.net.length
+ app.control.fetch=async()=>{throw Object.assign(Error('private transport payload'),{code:'DOWNLOAD_FAILED'})}
+ await find(page,'Button','重新拉取').onPress()
+ page=v.render()
+ assert.match(text(page),/first.js.*second.js/s)
+ assert.match(text(page),/保留上次目录和检测结果/)
+ assert.doesNotMatch(text(page),/private transport payload/)
+ assert.equal(app.log.net.length,prior+1)
+ app.control.fetch=async()=>JSON.stringify([{type:'file',name:'next.js',path:'next.js',size:70}])
+ await find(page,'Button','重新拉取').onPress()
+ page=v.render()
+ assert.match(text(page),/next.js.*待检测/s)
+ assert.doesNotMatch(text(page),/first.js|second.js/)
+ assert.deepEqual(app.log.imports,[]);assert.deepEqual(app.log.switches,[])
+})
+test('stop directory refresh before completion without closing; its late response cannot replace the list',async()=>{
+ const app=fixtureApp(),v=await sourcePanel(app,['first'])
+ const wait=pending()
+ app.control.fetch=()=>wait.promise
+ const job=find(v.render(),'Button','重新拉取').onPress()
+ await tick()
+ const page=v.render()
+ find(page,'Button','停止拉取').onPress()
+ assert.match(text(v.render()),/first.js.*已停止拉取/s)
+ assert.equal(app.log.cancelled,1)
+ wait.resolve(JSON.stringify([{type:'file',name:'late.js',path:'late.js',size:70}]))
+ await job
+ assert.match(text(v.render()),/first.js/)
+ assert.doesNotMatch(text(v.render()),/late.js/)
+ assert.deepEqual(app.log.imports,[])
+})
+test('blank and empty repository are distinct, duplicate results are shown once and limit does not imply entire directory', async()=>{
+ const app=fixtureApp(),v=online(app)
+ find(v.render(),'Pressable','在线收集').onPress()
+ await find(v.render(),'Button','拉取目录').onPress()
+ assert.equal(app.log.net.length,0)
+ assert.match(text(v.render()),/仓库/)
+ find(v.render(),'Input','公开 GitHub 仓库').onChangeText(fakeRepo)
+ app.control.fetch=async()=>JSON.stringify([])
+ await find(v.render(),'Button','拉取目录').onPress()
+ assert.match(text(v.render()),/没有|未找到|目录为空/)
+ const many=Array.from({length:23},(_,i)=>({type:'file',name:'row'+i+'.js',path:'row'+i+'.js',size:90}))
+ app.control.fetch=async()=>JSON.stringify([many[0],many[0],...many.slice(1)])
+ await find(v.render(),'Button','拉取目录').onPress()
+ const page=v.render()
+ assert.equal(nodes(page).filter(x=>x.type==='Text'&&text(x)==='row0.js').length,1)
+ assert.match(text(page),/20已列出.*最多显示 20 项/s)
+ assert.doesNotMatch(text(page),/目录总数/)
+ assert.equal(app.log.net.length,2)
+ assert.deepEqual(app.log.imports,[])
+})
+test('syntax success is not playback permission; declining confirmation leaves imports and active source unchanged',async()=>{
+ const app=fixtureApp(),v=await sourcePanel(app,['fixture'])
+ app.control.fetch=async()=>sample
+ await find(v.render(),'Button','开始检测').onPress()
+ const textOutput=text(v.render())
+ assert.match(textOutput,/语法通过 · 未试播/);assert.doesNotMatch(textOutput,/可播放/)
+ assert.deepEqual(app.log.imports,[])
+ app.control.allow=false
+ await find(v.render(),'Button','导入 fixture.js').onPress()
+ assert.equal(app.log.confirms.length,1)
+ assert.deepEqual(app.log.imports,[])
+ assert.deepEqual(app.log.switches,[])
+ assert.match(text(v.render()),/fixture.js/)
 })

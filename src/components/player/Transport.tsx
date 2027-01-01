@@ -20,7 +20,7 @@ export default memo(({ compact = false, mode }: { compact?: boolean, mode?: Reac
     return (
       <View style={[styles.row, styles.mini]}>
         <PlaybackModeButton variant="compact" />
-        <CompactTransportButton testID="sonar-mini-toggle" label={toggle.label} icon={toggle.icon}
+        <CompactTransportButton testID="sonar-mini-toggle" label={toggle.label} icon={toggle.icon} primary
           disabled={!canToggle} onPress={() => { if (canToggle) void toggle.action() }} />
         <QueueButton compact />
       </View>
@@ -40,9 +40,9 @@ export default memo(({ compact = false, mode }: { compact?: boolean, mode?: Reac
           <TouchableOpacity key={id} accessibilityRole="button" accessibilityLabel={label}
             testID={'sonar-full-' + id}
             disabled={main && !canToggle} accessibilityState={{ disabled: main && !canToggle }}
-            activeOpacity={0.64} style={styles.target} onPress={() => { if (!main || canToggle) void action() }}>
+            activeOpacity={0.64} style={target} onPress={() => { if (!main || canToggle) void action() }}>
             <View style={main ? [styles.face, styles.primaryFace, { backgroundColor: theme['c-font'], opacity: canToggle ? 1 : 0.35 }] : styles.face}>
-              <Icon name={icon} rawSize={main ? 28 : 19} color={main ? theme['c-content-background'] : theme['c-font']}
+              <Icon name={icon} rawSize={main ? 30 : 21} color={main ? theme['c-content-background'] : theme['c-font']}
                 style={main ? icon === 'play' ? styles.play : undefined : styles.skip} />
             </View>
           </TouchableOpacity>
@@ -53,12 +53,14 @@ export default memo(({ compact = false, mode }: { compact?: boolean, mode?: Reac
   )
 })
 
+// Touch areas do not follow the text-density setting.
+const target = { width: 48, height: 48, flexShrink: 0, alignItems: 'center', justifyContent: 'center' } as const
+
 const styles = createStyle({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   full: { width: '100%', justifyContent: 'space-between', flexWrap: 'wrap', paddingVertical: 8 },
-  target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  face: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  primaryFace: { width: 40, height: 40, borderRadius: 20 },
+  face: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  primaryFace: { width: 44, height: 44, borderRadius: 22 },
   mini: { flexShrink: 0 },
   skip: { transform: [{ scaleY: 1.32 }] },
   play: { transform: [{ translateX: 1 }] },

@@ -61,7 +61,7 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
     playAll(source, id) {
       const current = boardState.listDetailInfo
       if (isUnmountedRef.current || !id || current.id !== id || current.source !== source) return
-      void handlePlay(id, current.list, 0, 'current')
+      void handlePlay(id, current.list.filter(row => !row.meta?.chartOnly), 0, 'current')
     },
     async loadList(source, id) {
       const detail = boardState.listDetailInfo

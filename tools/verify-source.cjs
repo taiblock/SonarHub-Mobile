@@ -73,7 +73,9 @@ assert.deepEqual(actual(/(?:SourceSubscription\.tsx|subscriptionStore\.ts|icomoo
 const allowedSourceHints = new Map(Object.entries({
   "sourceCatalog.ts": [
     "const match = /^https:\\/\\/([a-z0-9.-]+)(?::(\\d{1,5}))?\\/([^?]+)(?:\\?.*)?$/i.exec(value)",
-    "const match = /^https:\\/\\/github\\.com\\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\\/([A-Za-z0-9_.-]{1,100})\\/?$/.exec(repository.trim())",
+    "? 'https://github.com/' + value : value",
+    "const match = /^https:\\/\\/github\\.com\\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\\/([A-Za-z0-9_.-]{1,100})\\/?$/.exec(address)",
+    "return row ? { repository: 'https://github.com/' + row.root, branch: row.ref, directory: row.subdir } : null",
     "return { root, ref, subdir, api: 'https://api.github.com/repos/' + root + '/contents' + (subdir ? '/' + subdir : '') + '?ref=' + encodeURIComponent(ref) }",
     "found.set(path, { name: entry.name, url: 'https://raw.githubusercontent.com/' + request.root + '/refs/heads/' + request.ref + '/' + path })"
   ]

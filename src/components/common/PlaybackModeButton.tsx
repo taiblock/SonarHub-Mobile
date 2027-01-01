@@ -31,16 +31,18 @@ export default function PlaybackModeButton({ disabled, variant = 'inline' }: {
       accessibilityValue={{ text: t(active.label) }}
       accessibilityHint={nextHint}
       testID={stacked ? 'sonar-full-mode' : 'sonar-collection-mode'}
-      disabled={disabled} style={[styles.button, stacked ? styles.stacked : styles.inline]}
+      disabled={disabled} style={[styles.button, stacked ? styles.stacked : styles.inline, touchTarget]}
       onPress={toggle}>
-      <Icon name={active.icon} rawSize={stacked ? 19 : 15} color={theme['c-font']} />
+      <Icon name={active.icon} rawSize={stacked ? 21 : 15} color={theme['c-font']} />
       <Text size={stacked ? 10 : 11} numberOfLines={stacked ? 2 : 1} style={styles.label}>{t(active.label)}</Text>
     </Button>
   )
 }
 
+const touchTarget = { minWidth: 48, minHeight: 48, flexShrink: 0 } as const
+
 const styles = createStyle({
-  button: { minWidth: 44, minHeight: 44, flexShrink: 1, alignItems: 'center', justifyContent: 'center' },
+  button: { alignItems: 'center', justifyContent: 'center' },
   inline: { flexDirection: 'row', paddingHorizontal: 5, gap: 3, maxWidth: 118 },
   stacked: { flexDirection: 'column', width: 64, gap: 1, paddingHorizontal: 2 },
   label: { flexShrink: 1, textAlign: 'center' },

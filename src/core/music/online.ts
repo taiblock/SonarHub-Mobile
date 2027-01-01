@@ -29,6 +29,7 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
 
   //   // return Promise.reject(new Error('该歌曲没有可播放的音频'))
   // }
+  if (musicInfo.meta.chartOnly) throw new Error(global.i18n.t('chart_preview_only'))
   const owner = musicUrlOwner()
   const init = global.lx.apiInitPromise[0]
   const check = () => {

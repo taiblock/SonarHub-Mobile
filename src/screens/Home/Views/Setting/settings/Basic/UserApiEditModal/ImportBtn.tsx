@@ -20,9 +20,10 @@ export default () => {
       <Text size={12} color={colors.secondary} style={styles.hint}>
         {limit ? '已达 20 个音源上限，请先移除不需要的音源。' : '脚本会运行代码，请仅导入你信任的音源。'}
       </Text>
+      <SourceButton large icon="format-list-bulleted" label="在线收集" kind="primary" disabled={limit} onPress={() => online.current?.show('repo')} />
       <View style={styles.actions}>
         <SourceButton full icon="folder-music-outline" label={t('user_api_btn_import_local')} disabled={limit} onPress={() => local.current?.import()} />
-        <SourceButton full icon="link-variant" label={t('user_api_btn_import_online')} disabled={limit} kind="primary" onPress={() => online.current?.show()} />
+        <SourceButton full icon="link-variant" label="脚本直链" disabled={limit} kind="soft" onPress={() => online.current?.show()} />
       </View>
       <ScriptImportExport ref={local} />
       <ScriptImportOnline ref={online} />
@@ -31,7 +32,7 @@ export default () => {
 }
 
 const styles = StyleSheet.create({
-  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 10, gap: 5 },
+  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 8, gap: 3 },
   hint: { textAlign: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 })

@@ -88,7 +88,7 @@ const QueueSheet = ({ dismiss }: { dismiss: () => void }) => {
         <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme['c-content-background'] }]}>
           <View style={[styles.header, { borderBottomColor: theme['c-border-background'] }]}>
             <Text accessibilityRole="header" size={17} style={styles.heading}>{t('play_detail_queue') + '  ' + data.length}</Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('close')} style={styles.target}
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('close')} style={target}
               testID="sonar-queue-close" onPress={dismiss}>
               <Icon name="close" rawSize={18} color={theme['c-font']} />
             </TouchableOpacity>
@@ -136,7 +136,7 @@ export default memo(({ compact = false }: { compact?: boolean }) => {
         <CompactTransportButton testID="sonar-mini-queue" label={t('play_detail_queue')} icon="playlist-music" onPress={show} />
       ) : (
         <TouchableOpacity testID="sonar-full-queue" accessibilityRole="button"
-          accessibilityLabel={t('play_detail_queue')} style={styles.target} onPress={show}>
+          accessibilityLabel={t('play_detail_queue')} style={target} onPress={show}>
           <View style={styles.glyph}>
             <View style={styles.top}><Icon name="play" rawSize={8} color={theme['c-font']} /><View style={[styles.line, styles.short, ink]} /></View>
             <View style={[styles.line, ink]} />
@@ -149,9 +149,11 @@ export default memo(({ compact = false }: { compact?: boolean }) => {
   )
 })
 
+// Keep queue and sheet close hittable at the smallest font setting.
+const target = { width: 48, height: 48, flexShrink: 0, alignItems: 'center', justifyContent: 'center' } as const
+
 const styles = createStyle({
-  target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  glyph: { width: 20, height: 19, justifyContent: 'space-between' },
+  glyph: { width: 22, height: 20, justifyContent: 'space-between' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 6 },
   line: { height: 1.7, borderRadius: 1 },
   short: { width: 10 },

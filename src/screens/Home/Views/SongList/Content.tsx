@@ -12,6 +12,7 @@ import DiscoverySearchBar from '@/screens/Home/components/DiscoverySearchBar'
 import { openSearch } from '@/screens/Home/Vertical/searchNavigation'
 import { discoveryMetrics } from '@/screens/Home/components/DiscoveryShelf'
 import PlaylistRail from '@/screens/Home/components/PlaylistRail'
+import OpenList, { type OpenListType } from './HeaderBar/OpenList'
 import { DiscoveryPicks, useDiscoveryDay } from '@/screens/Home/components/DiscoveryPicks'
 
 interface Shelf { id: string, title: string, items: ListInfoItem[], page: number, maxPage: number }
@@ -19,6 +20,7 @@ export default () => {
   const theme = useTheme()
   const density = useInterfaceDensity()
   const selector = useRef<SourceSelectorType>(null)
+  const publicList = useRef<OpenListType>(null)
   const requests = useRef({ generation: 0, pending: new Set<string>() })
   const day = useDiscoveryDay()
   const [provider, setProvider] = useState<Source>()
@@ -29,6 +31,7 @@ export default () => {
     const id = ++requests.current.generation
     requests.current.pending.clear()
     setProvider(source)
+    publicList.current?.setInfo(source)
     setShelves([]); setLoading(true); setError(false)
     try {
       if (!songlistState.sortList[source]?.length) throw new Error('No playlist provider')
@@ -95,6 +98,9 @@ export default () => {
   const rail = (section: Shelf) => <PlaylistRail key={section.id || 'all'} title={section.title} items={section.items} loadMore={() => { void loadMore(section) }} />
   return <View style={{ flex: 1, backgroundColor: theme['c-content-background'] }}>
     <DiscoverySearchBar onPress={openSearch} action={<SourceSelector ref={selector} onSourceChange={changeSource} />} />
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: discoveryMetrics.inset }}>
+      <OpenList ref={publicList} />
+    </View>
     <ScrollView contentContainerStyle={{ paddingVertical: discoveryMetrics.gap, gap: density.sectionGap }}>
       {shelves[0] ? rail(shelves[0]) : null}
       {provider ? <DiscoveryPicks key={provider + day} source={provider} day={day} /> : null}

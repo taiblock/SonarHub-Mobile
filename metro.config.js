@@ -11,7 +11,8 @@ const config = {
     extraNodeModules: {
       // crypto: require.resolve('react-native-quick-crypto'),
       // stream: require.resolve('stream-browserify'),
-      buffer: require.resolve('@craftzdog/react-native-buffer'),
+      // Keep Buffer independent of the optional QuickBase64 native bridge.
+      buffer: require.resolve('buffer/'),
     },
   },
 }

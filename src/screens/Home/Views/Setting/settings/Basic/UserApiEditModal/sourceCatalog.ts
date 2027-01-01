@@ -72,7 +72,10 @@ const safeSegments = (value: string, optional = false) =>
   (optional && !value) || (value.length <= 200 && value.split('/').length <= 8 && value.split('/').every(githubSegment))
 
 export const githubCatalogRequest = (repository: string, branch: string, directory: string) => {
-  const match = /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9_.-]{1,100})\/?$/.exec(repository.trim())
+  const value = repository.trim()
+  const address = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/.test(value)
+    ? 'https://github.com/' + value : value
+  const match = /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9_.-]{1,100})\/?$/.exec(address)
   const ref = branch.trim() || 'main'
   const subdir = directory.trim()
   if (!match || !githubSegment(match[2]) || /\.git$/i.test(match[2]) || !safeSegments(ref) || !safeSegments(subdir, true)) return null
@@ -94,4 +97,13 @@ export const githubCatalogCandidates = (json: string, request: NonNullable<Retur
     if (found.size === 20) break
   }
   return [...found.values()]
+}
+
+// Saving this only changes the local form. It does not authorize a request on reopening.
+export const savedGithubCatalog = (value: unknown) => {
+  if (!value || typeof value !== 'object') return null
+  const { repository, branch, directory } = value as Record<string, unknown>
+  if (typeof repository !== 'string' || typeof branch !== 'string' || typeof directory !== 'string') return null
+  const row = githubCatalogRequest(repository, branch, directory)
+  return row ? { repository: 'https://github.com/' + row.root, branch: row.ref, directory: row.subdir } : null
 }

@@ -275,7 +275,7 @@ const Footer = ({ label, onLoadMore }: {
       ? (
           <View>
             <Text accessibilityRole={retryable ? 'button' : 'text'} onPress={retryable ? onLoadMore : undefined}
-              style={[styles.footer, retryable && styles.retry]} color={theme[retryable ? 'c-primary' : 'c-font-label']}>{t(label)}</Text>
+              style={[styles.footer, retryable && retryHitTarget]} color={theme[retryable ? 'c-primary-dark-100' : 'c-700']}>{t(label)}</Text>
           </View>
         )
       : null
@@ -290,15 +290,12 @@ const styles = createStyle({
     flexGrow: 1,
     flexShrink: 1,
   },
-  retry: {
-    minHeight: 48,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-  },
   footer: {
     textAlign: 'center',
     padding: 10,
   },
 })
+
+const retryHitTarget = { minHeight: 48, paddingVertical: 14, paddingHorizontal: 18 }
 
 export default List

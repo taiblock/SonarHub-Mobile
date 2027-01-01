@@ -1,8 +1,8 @@
 {
   "_sonarModified": "Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.",
   "name": "sonar-hub-mobile",
-  "version": "1.9.17",
-  "versionCode": 94,
+  "version": "1.9.27",
+  "versionCode": 104,
   "private": true,
   "scripts": {
     "dev": "react-native run-android --active-arch-only",
@@ -32,7 +32,7 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@craftzdog/react-native-buffer": "^6.1.2",
+    "buffer": "5.7.1",
     "@react-native-async-storage/async-storage": "~2.1.2",
     "@react-native-clipboard/clipboard": "^1.14.3",
     "@react-native-community/slider": "^4.5.7",

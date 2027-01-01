@@ -1,7 +1,7 @@
 import { weapi } from './utils/crypto'
 import { httpFetch } from '../../request'
 import musicDetailApi from './musicDetail'
-import { chartError, responseBody, validId } from './chartResponse'
+import { chartError, responseBody, validId, parsePublicChart, statusError } from './chartResponse'
 
 const topList = [{ id: 'wy__19723756', name: '飙升榜', bangid: '19723756' },
   { id: 'wy__3779629', name: '新歌榜', bangid: '3779629' },
@@ -166,9 +166,56 @@ export default {
       source: 'wy',
     }
   },
+  async getPublicList(bangid, page) {
+    const url = this.getUrl(bangid)
+    const response = await httpFetch(url, {
+      credentials: 'omit', redirect: 'error', timeout: 6500, headers: { Accept: 'text/html' },
+    }).promise
+    if (Number(response?.statusCode) !== 200) throw statusError(response?.statusCode)
+    if (response.url && response.url !== url) throw chartError()
+    const rows = parsePublicChart(response.body, bangid)
+    const ids = []
+    const seen = new Set()
+    const metadata = []
+    const grants = []
+    for (const row of rows) {
+      if (!validId(row?.id) || typeof row.name !== 'string' || !row.name.trim()) continue
+      const id = Number(row.id)
+      if (seen.has(id)) continue
+      seen.add(id)
+      ids.push(id)
+      const safeAlbum = row.album && typeof row.album === 'object' ? row.album : undefined
+      const song = { id, name: row.name.slice(0, 300), ar: row.artists, al: safeAlbum, dt: Number(row.duration) || 0 }
+      metadata.push(song)
+      const p = row.privilege
+      // Never guess availability from a track ID, fee or audio format.
+      if (validId(p?.id) && Number(p.id) === id && Number.isFinite(p.st) && p.st >= 0 &&
+          Number.isFinite(p.pl) && p.pl >= 128000 && Number.isFinite(p.maxbr) && p.maxbr >= 128000) {
+        const rate = Math.min(p.pl, p.maxbr)
+        const maxbr = [999000, 320000, 192000, 128000].find(value => value <= rate) ?? 128000
+        grants.push({ id, maxbr })
+      }
+    }
+    if (!ids.length) throw chartError()
+    const full = new Map(musicDetailApi.filterList({ songs: metadata, privileges: grants }, ids).map(row => [Number(row.songmid), row]))
+    const list = metadata.map(song => full.get(song.id) ?? {
+      name: song.name, singer: musicDetailApi.getSinger(song.ar), songmid: song.id, source: 'wy',
+      interval: null, albumName: typeof song.al?.name === 'string' ? song.al.name : '',
+      albumId: song.al?.id, img: typeof song.al?.picUrl === 'string' ? song.al.picUrl : null,
+      types: [], _types: {}, chartOnly: true, lrc: null, otherSource: null, typeUrl: {},
+    })
+    return { total: list.length, list, limit: this.limit, page, source: 'wy' }
+  },
   async getList(bangid, page) {
     if (!validId(bangid)) throw chartError()
-    const { playlist, privileges } = await responseBody(this.getData(bangid))
+    let body
+    try { body = await responseBody(this.getData(bangid)) } catch (error) {
+      const ordinaryChart = topList.some(board => board.bangid === String(bangid) && !/VIP|黑胶|会员/i.test(board.name))
+      // Never try a public route to evade an explicit denial, login or rate limit.
+      if (page !== 1 || !ordinaryChart || !['chart_network', 'chart_format'].includes(error?.code)) throw error
+      try { return await this.getPublicList(bangid, page) } catch { throw error }
+    }
+    const { playlist, privileges } = body
     if (!playlist || (playlist.id != null && String(playlist.id) !== String(bangid))) throw chartError()
 
     const { trackIds, tracks, trackCount } = playlist

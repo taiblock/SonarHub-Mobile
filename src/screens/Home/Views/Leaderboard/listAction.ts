@@ -11,14 +11,23 @@ import { confirmDialog, toMD5, toast } from '@/utils/tools'
 const getListId = (id: string) => `board__${id}`
 
 export const handlePlay = async(id: string, list?: LX.Music.MusicInfoOnline[], index = 0, ordered: boolean | CollectionPlaybackSelection = false) => {
+  if (list?.[index]?.meta?.chartOnly) {
+    toast(global.i18n.t('chart_preview_only'))
+    return
+  }
+  const allowed = (rows: LX.Music.MusicInfoOnline[]) => rows.filter(track => !track.meta?.chartOnly)
+  const safeIndex = list ? (index === 0 ? 0 : allowed(list.slice(0, index)).length) : index
   const [source] = id.split('__') as [LX.OnlineSource, string]
   await playSourceQueue({
     id: getListId(id),
     source,
-    first: async() => getListDetail(id, 1),
-    all: async() => getListDetailAll(id),
-    rows: list,
-    index,
+    first: async() => {
+      const result = await getListDetail(id, 1)
+      return { ...result, list: allowed(result.list) }
+    },
+    all: async() => allowed(await getListDetailAll(id)),
+    rows: list ? allowed(list) : undefined,
+    index: safeIndex,
     ordered,
   })
 }

@@ -1,7 +1,9 @@
 // Upstream platform adapter; see NOTICE for attribution.
-import { btoa } from 'react-native-quick-base64'
 import { newRequestKey, aesEncryptSync, aesDecryptSync, rsaEncryptSync, AES_MODE, RSA_PADDING } from '@/utils/nativeModules/crypto'
 import { toMD5 } from '../../utils'
+
+// Base64 for the existing request envelope must not depend on a native bridge.
+const btoa = value => Buffer.from(value, 'latin1').toString('base64')
 const iv = btoa('0102030405060708')
 const presetKey = btoa('0CoJUm6Qyw8W8jud')
 const linuxapiKey = btoa('rFgB&h#%2?^eDg:Q')

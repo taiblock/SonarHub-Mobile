@@ -26,6 +26,7 @@ declare namespace LX {
     }
 
     interface MusicInfoMeta_online extends MusicInfoMetaBase {
+      chartOnly?: true // official public chart metadata, no available playback right
       qualitys: MusicQualityType[]
       _qualitys: _MusicQualityType
       albumId?: string | number // 歌曲专辑ID

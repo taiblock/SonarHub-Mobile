@@ -38,17 +38,17 @@ export default memo(() => {
 
   return (
     <View style={styles.container}>
-      <Button onPress={handleCollection} style={styles.controlBtn}>
+      <Button accessibilityRole="button" accessibilityLabel={t('collect_songlist')} onPress={handleCollection} style={styles.controlBtn}>
         <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('collect_songlist')}</Text>
       </Button>
-      <Button onPress={handlePlayAll} style={styles.controlBtn}>
+      <Button accessibilityRole="button" accessibilityLabel={t('play')} onPress={handlePlayAll} style={styles.controlBtn}>
         <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('play')}</Text>
       </Button>
-      <Button onPress={() => setDownload({ name: info.name, collection: true })} style={styles.controlBtn}>
+      <Button accessibilityRole="button" accessibilityLabel={t('authorized_download_list_action')} onPress={() => setDownload({ name: info.name, collection: true })} style={styles.controlBtn}>
         <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('authorized_download_list_action')}</Text>
       </Button>
       <AuthorizedDownloadModal context={download} onClose={() => setDownload(null)} />
-      <Button onPress={back} style={styles.controlBtn}>
+      <Button accessibilityRole="button" accessibilityLabel={t('back')} onPress={back} style={styles.controlBtn}>
         <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('back')}</Text>
       </Button>
     </View>

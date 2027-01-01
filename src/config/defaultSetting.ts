@@ -1,4 +1,6 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
+import { DEFAULT_APPLICATION_ICON } from './applicationIcon'
+
 const defaultSetting: LX.AppSetting = {
   version: '2.2',
   'common.isAutoTheme': false,
@@ -6,6 +8,7 @@ const defaultSetting: LX.AppSetting = {
   'common.apiSource': '',
   'common.sourceNameType': 'alias',
   'common.interfaceDensity': 'compact',
+  'common.applicationIcon': DEFAULT_APPLICATION_ICON,
   'common.shareType': 'system',
   'common.isAgreePact': false,
   'common.autoHidePlayBar': true,

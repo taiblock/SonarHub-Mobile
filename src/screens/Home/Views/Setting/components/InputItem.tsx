@@ -15,6 +15,7 @@ export interface InputItemProps extends InputProps {
 
 export default memo(({ value, label, onChanged, ...props }: InputItemProps) => {
   const [text, setText] = useState(value)
+  const [focused, setFocused] = useState(false)
   const textRef = useRef(value)
   const isMountRef = useRef(false)
   const inputRef = useRef<InputType>(null)
@@ -65,12 +66,15 @@ export default memo(({ value, label, onChanged, ...props }: InputItemProps) => {
     <View style={styles.container}>
       <Text style={styles.label} size={14}>{label}</Text>
       <Input
+        accessibilityLabel={label}
         value={text}
         ref={inputRef}
         onChangeText={handleSetSelectMode}
-        style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
         {...props}
-        onBlur={saveValue}
+        style={[styles.input, { backgroundColor: theme['c-primary-input-background'],
+          borderColor: focused ? theme['c-primary-font'] : theme['c-border-background'] }, props.style]}
+        onFocus={event => { setFocused(true); props.onFocus?.(event) }}
+        onBlur={event => { setFocused(false); saveValue(); props.onBlur?.(event) }}
        />
     </View>
   )
@@ -78,17 +82,18 @@ export default memo(({ value, label, onChanged, ...props }: InputItemProps) => {
 
 const styles = StyleSheet.create({
   container: {
-    paddingLeft: 25,
-    marginBottom: 15,
+    marginBottom: 12,
   },
   label: {
     marginBottom: 2,
   },
   input: {
-    backgroundColor: 'rgba(0,0,0,0.2)',
+    minHeight: 44,
+    borderWidth: 1,
+    paddingHorizontal: 10,
     flexGrow: 1,
     flexShrink: 1,
-    borderRadius: 4,
+    borderRadius: 6,
     // paddingTop: 3,
     // paddingBottom: 3,
     maxWidth: 300,

@@ -1,29 +1,17 @@
 import { memo } from 'react'
-
 import Button, { type BtnProps } from '@/components/common/Button'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
-import { createStyle } from '@/utils/tools'
+import { useInterfaceDensity } from '@/components/common/InterfaceDensity'
 
-type ButtonProps = BtnProps
-
-export default memo(({ disabled, onPress, children }: ButtonProps) => {
+export default memo(({ disabled, children, style, ...props }: BtnProps) => {
   const theme = useTheme()
-
-  return (
-    <Button style={{ ...styles.button, backgroundColor: theme['c-button-background'] }} onPress={onPress} disabled={disabled}>
-      <Text size={14} color={theme['c-button-font']}>{children}</Text>
-    </Button>
-  )
-})
-
-const styles = createStyle({
-  button: {
-    paddingLeft: 10,
-    paddingRight: 10,
-    paddingTop: 5,
-    paddingBottom: 5,
-    borderRadius: 4,
-    marginRight: 10,
-  },
+  const d = useInterfaceDensity()
+  return <Button accessibilityRole="button" {...props} disabled={disabled}
+    accessibilityState={{ ...props.accessibilityState, disabled: !!disabled }}
+    style={[{ minHeight: d.touchHeight, minWidth: d.touchHeight, maxWidth: '100%', paddingHorizontal: d.pageInset,
+      paddingVertical: d.gap, marginRight: d.gap, alignItems: 'center', justifyContent: 'center',
+      borderRadius: d.radius, backgroundColor: theme['c-button-background'] }, style]}>
+    <Text size={d.fontSize} color={theme['c-button-font']}>{children}</Text>
+  </Button>
 })

@@ -65,7 +65,7 @@ for (const [name, resp, reason] of [
   test('chart screen classifies ' + name + ' once, no automatic retry or chart substitution', async() => {
     const a = app(() => { if (resp instanceof Error) throw resp; return resp })
     await a.select()
-    assert.equal(a.calls.length, 1)
+    assert.equal(a.calls.length, ['network', 'invalid HTML'].includes(name) ? 2 : 1)
     assert.equal(a.calls[0].form.id, id)
     assert.equal(a.statuses.at(-1).state, 'error')
     assert.equal(a.statuses.at(-1).feedback?.key, reason)

@@ -4,7 +4,6 @@ const assert = require('node:assert/strict')
 const {readFileSync: read} = require('node:fs')
 const {createHash} = require('node:crypto')
 const {load,defaultModule} = require('./load-source.cjs')
-const originalHash='b0d038ee6b9d770e531e3930381d000966aaf095bf50867022979e5fc28fb55f'
 const originalTerms=read('android/app/src/main/assets/notices/UPSTREAM-TERMS.txt','utf8')
 const langs=['zh-cn','zh-tw','en-us'].map(id=>require('../src/lang/'+id+'.json'))
 const noLegacy=/LX\s*Music|洛雪|落雪/i
@@ -120,9 +119,9 @@ test('the old app name in storage prompts is gone but original terms and attribu
   assert.match(read('NOTICE','utf8'),/LX Music Mobile 1\.9\.4 by lyswhut/)
   assert.match(originalTerms,/本项目.*LX Music/)
 })
-test('approved exact full-color mark is used in Android adaptive and in-app placeholders', () => {
-  for(const p of ['src/resources/images/sonar.png','android/app/src/main/res/drawable-nodpi/sonar_launcher_art.png']) {
-    assert.equal(createHash('sha256').update(read(p)).digest('hex'),originalHash)
+test('original SonarHub mark matches exact Android adaptive and in-app renditions', () => {
+  for(const [p, hash] of [['src/resources/images/sonar.png','6fdd7879d09d0682d9be2454ed8ac68e766b30852919db1c6357f9097983817b'],['android/app/src/main/res/drawable-nodpi/sonar_launcher_art.png','6a46553c05d9bb162be80f51d88b83bf19168bd78444e1c646ab9b652a176ba1']]) {
+    assert.equal(createHash('sha256').update(read(p)).digest('hex'),hash)
   }
   assert.match(read('src/components/common/Image.tsx','utf8'),/source=\{sonarArtwork\}/)
   const status=read('src/plugins/player/utils.ts','utf8')
@@ -130,6 +129,6 @@ test('approved exact full-color mark is used in Android adaptive and in-app plac
   assert.match(status,/sonar-notification\.png/)
   assert.match(read('android/app/src/main/res/drawable/ic_launcher_foreground.xml','utf8'),/@drawable\/sonar_launcher_art/)
   const source=read('android/app/src/main/res/drawable/ic_launcher_mono.xml','utf8')
-  assert.match(source,/F147D/)
+  assert.match(source,/@drawable\/sonar_launcher_mono/)
   assert.doesNotMatch(source,/#77E3CB/)
 })

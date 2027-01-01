@@ -2,6 +2,7 @@ import { storageDataPrefix, storageDataPrefixOld } from '@/config/constant'
 import defaultSetting from '@/config/defaultSetting'
 import { getData, removeData, saveData } from '@/plugins/storage'
 import { migrateOldSetting, migrateSetting } from './migrateSetting'
+import { normalizeApplicationIcon } from './applicationIcon'
 import settingState from '@/store/setting/state'
 import { migrateMetaData, migrateListData } from './migrate'
 import { exitApp, tipDialog } from '@/utils/tools'
@@ -69,6 +70,9 @@ export const updateSetting = (setting?: Partial<LX.AppSetting> | null, isInit: b
     originSetting = { ...defaultSetting }
   } else originSetting = settingState.setting
 
+  if (setting && Object.prototype.hasOwnProperty.call(setting, 'common.applicationIcon')) {
+    setting = { ...setting, 'common.applicationIcon': normalizeApplicationIcon(setting['common.applicationIcon']) }
+  }
   const result = mergeSetting(originSetting, setting)
 
   result.setting.version = defaultSetting.version

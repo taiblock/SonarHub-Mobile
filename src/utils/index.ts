@@ -47,6 +47,7 @@ export const toNewMusicInfo = (oldMusicInfo: any): LX.Music.MusicInfo => {
     meta.qualitys = oldMusicInfo.types
     meta._qualitys = oldMusicInfo._types
     meta.albumId = oldMusicInfo.albumId
+    if (oldMusicInfo.chartOnly === true) meta.chartOnly = true
     if (meta._qualitys.flac32bit && !meta._qualitys.flac24bit) {
       meta._qualitys.flac24bit = meta._qualitys.flac32bit
       delete meta._qualitys.flac32bit
@@ -98,6 +99,7 @@ export const toOldMusicInfo = (minfo: LX.Music.MusicInfo): any => {
     oInfo._types = {}
   } else {
     oInfo.albumId = minfo.meta.albumId
+    if (minfo.meta.chartOnly) oInfo.chartOnly = true
     oInfo.types = minfo.meta.qualitys
     oInfo._types = minfo.meta._qualitys
 

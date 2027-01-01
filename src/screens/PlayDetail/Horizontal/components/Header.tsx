@@ -1,8 +1,8 @@
 import { memo, useRef } from 'react'
 
-import { View, StyleSheet, TouchableOpacity } from 'react-native'
+import { View, StyleSheet } from 'react-native'
 
-import { Icon } from '@/components/common/Icon'
+import { useI18n } from '@/lang'
 import { pop } from '@/navigation'
 import { useTheme } from '@/store/theme/hook'
 import { usePlayerMusicInfo } from '@/store/player/hook'
@@ -11,11 +11,11 @@ import { scaleSizeH } from '@/utils/pixelRatio'
 import { HEADER_HEIGHT as _HEADER_HEIGHT, NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import commonState from '@/store/common/state'
 import CommentBtn from './CommentBtn'
-import Btn from './Btn'
+import Btn, { BTN_WIDTH } from './Btn'
 import SettingPopup, { type SettingPopupType } from '../../components/SettingPopup'
 import DesktopLyricBtn from './DesktopLyricBtn'
 
-export const HEADER_HEIGHT = scaleSizeH(_HEADER_HEIGHT)
+export const HEADER_HEIGHT = Math.max(BTN_WIDTH, scaleSizeH(_HEADER_HEIGHT))
 
 const Title = () => {
   const theme = useTheme()
@@ -31,6 +31,7 @@ const Title = () => {
 }
 
 export default memo(() => {
+  const t = useI18n()
   const popupRef = useRef<SettingPopupType>(null)
 
   const back = () => {
@@ -43,13 +44,11 @@ export default memo(() => {
   return (
     <View style={{ height: HEADER_HEIGHT }} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}>
       <View style={styles.container}>
-        <TouchableOpacity onPress={back} style={{ ...styles.button, width: HEADER_HEIGHT }}>
-          <Icon name="chevron-left" size={18} />
-        </TouchableOpacity>
+        <Btn label={t('back')} icon="chevron-left" onPress={back} />
         <Title />
         <DesktopLyricBtn />
         <CommentBtn />
-        <Btn icon="slider" onPress={showSetting} />
+        <Btn label={t('play_detail_setting_title')} icon="slider" onPress={showSetting} />
       </View>
       <SettingPopup ref={popupRef} position="left" direction="horizontal" />
     </View>
@@ -64,12 +63,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     // justifyContent: 'center',
     height: '100%',
-  },
-  button: {
-    justifyContent: 'center',
     alignItems: 'center',
-    height: '100%',
-    flex: 0,
   },
   titleContent: {
     flex: 1,

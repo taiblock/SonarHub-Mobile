@@ -36,13 +36,13 @@ export default memo(() => {
         accessibilityLabel={`${title} · ${selected}`}
         accessibilityState={{ expanded }}
         onPress={() => { setExpanded(value => !value) }}
-        style={[styles.row, styles.trigger, { backgroundColor, borderColor }]}>
+        style={[styles.row, styles.trigger, { backgroundColor, borderColor: expanded ? accent : borderColor }]}>
         <Text size={14} style={{ flex: 1 }}>{describe(selected)}</Text>
-        <View style={{ transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}>
-          <Icon name="chevron-right" size={13} color={accent} />
+        <View style={[styles.arrowWell, { borderColor }]}>
+          <View style={{ transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}><Icon name="chevron-right" size={13} color={accent} /></View>
         </View>
       </Pressable>
-      {expanded ? <View style={[styles.options, { backgroundColor, borderColor }]}>
+      {expanded ? <View accessibilityRole="radiogroup" accessibilityLabel={title} style={[styles.options, { backgroundColor, borderColor }]}>
         {qualities.map((quality, index) => {
           const active = quality === selected
           return <Pressable
@@ -55,7 +55,10 @@ export default memo(() => {
             }}
             style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor }]}>
             <Text size={14} style={{ flex: 1, fontWeight: active ? '600' : '400' }}>{describe(quality)}</Text>
-            {active ? <View accessibilityElementsHidden importantForAccessibility="no" style={[styles.dot, { backgroundColor: accent }]} /> : null}
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+              style={[styles.radio, { borderColor: active ? accent : borderColor }]}>
+              {active && <View style={[styles.dot, { backgroundColor: accent }]} />}
+            </View>
           </Pressable>
         })}
       </View> : null}
@@ -73,7 +76,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  trigger: { borderWidth: 1, borderRadius: 10 },
-  options: { marginTop: 5, borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
+  trigger: { borderWidth: 1, borderRadius: 6 },
+  arrowWell: { paddingLeft: 12, minHeight: 20, justifyContent: 'center', borderLeftWidth: StyleSheet.hairlineWidth },
+  radio: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  options: { marginTop: 4, borderWidth: 1, borderRadius: 6, overflow: 'hidden' },
   dot: { width: 8, height: 8, borderRadius: 4 },
 })

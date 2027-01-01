@@ -5,6 +5,7 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { discoveryMetrics } from '@/screens/Home/components/DiscoveryShelf'
 import { type ListInfoItem } from '@/store/songlist/state'
 import Text from '@/components/common/Text'
+import { tabularNumerals } from '@/components/common/headerControl'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { useTheme } from '@/store/theme/hook'
 import Image from '@/components/common/Image'
@@ -66,7 +67,7 @@ export default memo(({ item, index, width, showSource, onPress, inRail }: {
 const styles = StyleSheet.create({
   cover: { borderRadius: discoveryMetrics.radius, marginBottom: 5, overflow: 'hidden' },
   badge: { position: 'absolute', right: 4, top: 4, flexDirection: 'row', gap: 3, maxWidth: '82%', alignItems: 'center', paddingHorizontal: 5, minHeight: 18, backgroundColor: 'rgba(8,12,18,0.61)', borderRadius: 9 },
-  count: { fontWeight: '500', flexShrink: 1, fontVariant: ['tabular-nums'] },
+  count: { ...tabularNumerals, fontWeight: '500', flexShrink: 1 },
   source: { position: 'absolute', left: 4, bottom: 6, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: 'rgba(8,12,18,0.61)' },
   playTarget: { position: 'absolute', right: 0, width: 44, height: 44, paddingBottom: 6, paddingRight: 6, alignItems: 'flex-end', justifyContent: 'flex-end' },
   play: { width: 28, height: 28, borderRadius: 14, borderColor: 'rgba(255,255,255,0.82)', borderWidth: 1, backgroundColor: 'rgba(8,12,18,0.58)', alignItems: 'center', justifyContent: 'center' },

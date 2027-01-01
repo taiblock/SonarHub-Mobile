@@ -8,18 +8,19 @@ import { useSeekBar } from '@/components/player/useSeekBar'
 import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
+import { tabularNumerals } from '@/components/common/headerControl'
 
 // const FONT_SIZE = 13
 
 const PlayTimeCurrent = ({ timeStr }: { timeStr: string }) => {
   const theme = useTheme()
   // console.log(timeStr)
-  return <Text size={12} style={styles.time} color={theme['c-font-label']}>{timeStr}</Text>
+  return <Text size={12} style={tabularNumerals} color={theme['c-700']}>{timeStr}</Text>
 }
 
 const PlayTimeMax = memo(({ timeStr }: { timeStr: string }) => {
   const theme = useTheme()
-  return <Text size={12} style={styles.time} color={theme['c-font-label']}>{timeStr}</Text>
+  return <Text size={12} style={tabularNumerals} color={theme['c-700']}>{timeStr}</Text>
 })
 
 export default () => {
@@ -43,7 +44,6 @@ export default () => {
 
 
 const styles = createStyle({
-  time: { fontVariant: ['tabular-nums'] },
   progress: {
     flexGrow: 1,
     flexShrink: 0,

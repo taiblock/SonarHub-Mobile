@@ -1,5 +1,6 @@
 // Modified by Sonar Hub for Android, 2026-12-12. Upstream attribution: NOTICE.
 import type { I18n } from '@/lang/i18n'
+import type { ApplicationIconId } from '@/config/applicationIcon'
 
 declare global {
   namespace LX {
@@ -27,6 +28,7 @@ declare global {
        */
       'common.sourceNameType': 'alias' | 'real'
       'common.interfaceDensity': 'compact' | 'standard' | 'relaxed'
+      'common.applicationIcon': ApplicationIconId
 
       /**
        * 歌曲分享方式

@@ -7,19 +7,20 @@ import Input from '@/components/common/Input'
 import Text from '@/components/common/Text'
 import { useI18n } from '@/lang'
 import { handleImportScript } from './action'
-import { githubCatalogCandidates, githubCatalogRequest, normalizeAddress, scriptNotice, scriptPreview, checkSyntax, syntaxReason } from './sourceCatalog'
+import { githubCatalogCandidates, githubCatalogRequest, savedGithubCatalog, normalizeAddress, scriptNotice, scriptPreview, checkSyntax, syntaxReason } from './sourceCatalog'
 import { SourceButton, useSourceColors } from './sourceUi'
 
 type Verdict = 'passed' | 'gone' | 'problem'
 type RowCheck = { kind: Verdict, note: string, ms: number }
 const rememberedKey = 'sonar:manual-script-address:v1'
+const catalogKey = 'sonar:manual-source-catalog:v1'
 const downloader = NativeModules.UserApiModule as {
   downloadSource: (url: string) => Promise<string>
   cancelSourceDownload: () => void
 }
 
 export interface ScriptImportOnlineType {
-  show: () => void
+  show: (tab?: 'direct' | 'repo') => void
 }
 
 export default forwardRef<ScriptImportOnlineType, {}>((props, ref) => {
@@ -38,6 +39,7 @@ export default forwardRef<ScriptImportOnlineType, {}>((props, ref) => {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loadingCatalog, setLoadingCatalog] = useState(false)
   const addressEpoch = useRef(0)
   const storingAddress = useRef(false)
   const [savingAddress, setSavingAddress] = useState(false)
@@ -76,19 +78,25 @@ export default forwardRef<ScriptImportOnlineType, {}>((props, ref) => {
   }
   useEffect(() => () => { ++addressEpoch.current; cancel() }, [])
   useImperativeHandle(ref, () => ({
-    show() {
+    show(tab = 'direct') {
       cancel()
       setError('')
       setNotice('')
-      setMode('direct'); setEditingRepo(false)
+      setMode(tab); setEditingRepo(false)
       setRepository(''); setBranch(''); setDirectory(''); setCandidates([])
       setInput('')
       setResults({}); setBatch(false)
-      setBusy(false)
+      setBusy(false); setLoadingCatalog(false)
       setVisible(true)
       const epoch = ++addressEpoch.current
       void AsyncStorage.getItem(rememberedKey).then(value => {
         if (addressEpoch.current === epoch && value && !value.includes('?') && normalizeAddress(value)) setInput(value)
+      }).catch(() => {})
+      void AsyncStorage.getItem(catalogKey).then(value => {
+        if (addressEpoch.current !== epoch || !value) return
+        const stored = savedGithubCatalog(JSON.parse(value))
+        if (!stored) return
+        setRepository(stored.repository); setBranch(stored.branch); setDirectory(stored.directory)
       }).catch(() => {})
     },
   }))
@@ -98,31 +106,57 @@ export default forwardRef<ScriptImportOnlineType, {}>((props, ref) => {
     setInput('')
     setVisible(false)
   }
+  const saveCatalog = async(clear: boolean) => {
+    if (request.current || storingAddress.current) return
+    const address = savedGithubCatalog({ repository, branch, directory })
+    if (!clear && !address) { setError(t('sonar_source_repo_invalid')); return }
+    const epoch = ++addressEpoch.current
+    storingAddress.current = true; setSavingAddress(true); setError(''); setNotice('')
+    try {
+      if (clear) await AsyncStorage.removeItem(catalogKey)
+      else if (address) await AsyncStorage.setItem(catalogKey, JSON.stringify(address))
+      if (addressEpoch.current !== epoch) return
+      if (clear) { setRepository(''); setBranch(''); setDirectory(''); setCandidates([]); setResults({}); setEditingRepo(true) }
+      else if (address) { setRepository(address.repository); setBranch(address.branch); setDirectory(address.directory) }
+      setNotice(clear ? '已清除保存的目录地址。' : '目录地址已保存，下次可以直接拉取。')
+    } catch {
+      if (addressEpoch.current === epoch) setError(t('sonar_source_remember_failed'))
+    } finally { storingAddress.current = false; setSavingAddress(false) }
+  }
   const refreshCatalog = async() => {
     if (request.current || storingAddress.current) return
-    setCandidates([]); setResults({}); setError(''); setNotice('')
+    setError(''); setNotice('')
     const catalog = githubCatalogRequest(repository, branch, directory)
     if (!catalog) {
       setError(t('sonar_source_repo_invalid'))
       return
     }
+    const priorCount = candidates.length
     const token = Symbol('manual GitHub directory list')
     request.current = token
-    setBusy(true)
+    setBusy(true); setLoadingCatalog(true); setNotice('正在拉取目录…')
     try {
       const body = await downloader.downloadSource(catalog.api)
       if (request.current !== token) return
       const listed = githubCatalogCandidates(body, catalog)
-      setCandidates(listed); setEditingRepo(false); Keyboard.dismiss()
+      setCandidates(listed); setResults({}); setEditingRepo(false); Keyboard.dismiss()
       setNotice(listed.length ? t('sonar_source_repo_listed') : t('sonar_source_repo_empty'))
     } catch {
-      if (request.current === token) setError(t('sonar_source_repo_failed'))
+      if (request.current === token) {
+        setError(t('sonar_source_repo_failed'))
+        setNotice(priorCount ? '保留上次目录和检测结果。' : '')
+      }
     } finally {
       if (request.current === token) {
         request.current = null
-        setBusy(false)
+        setBusy(false); setLoadingCatalog(false)
       }
     }
+  }
+  const stopCatalog = () => {
+    if (!loadingCatalog || !request.current) return
+    cancel(); setBusy(false); setLoadingCatalog(false); setError('')
+    setNotice(candidates.length ? '已停止拉取，保留上次目录和检测结果。' : '已停止拉取。')
   }
   const counts = { passed: 0, gone: 0, problem: 0, pending: 0 }
   for (const row of candidates) counts[results[row.url]?.kind ?? 'pending']++
@@ -237,15 +271,39 @@ export default forwardRef<ScriptImportOnlineType, {}>((props, ref) => {
               <Text size={16} accessibilityRole="header" style={styles.title}>{t('user_api_btn_import_online')}</Text>
               <View style={[styles.tabs, { backgroundColor: colors.input }]} accessibilityRole="tablist">
                 {(['direct', 'repo'] as const).map(tab => (
-                  <Pressable key={tab} accessibilityRole="tab" accessibilityLabel={tab === 'direct' ? '脚本直链' : '目录'}
+                  <Pressable key={tab} accessibilityRole="tab" accessibilityLabel={tab === 'direct' ? '脚本直链' : '在线收集'}
                     accessibilityState={{ selected: mode === tab, disabled: busy || savingAddress }} disabled={busy || savingAddress}
                     style={[styles.tab, mode === tab && { backgroundColor: colors.page }]}
                     onPress={() => { setMode(tab); setError(''); setNotice(''); Keyboard.dismiss() }}>
-                    <Text size={13} style={styles.title} color={mode === tab ? colors.accent : colors.secondary}>{tab === 'direct' ? '脚本直链' : '目录'}</Text>
+                    <Text size={13} style={styles.title} color={mode === tab ? colors.accent : colors.secondary}>{tab === 'direct' ? '脚本直链' : '在线收集'}</Text>
                   </Pressable>
                 ))}
               </View>
             </View>
+            {mode === 'repo' && candidates.length > 0 ? (
+              <View testID="source-repo-summary" style={[styles.summary, { backgroundColor: colors.panel, borderColor: colors.line }]}>
+                <View style={styles.metrics}>
+                  {[
+                    { label: '已列出', value: candidates.length, color: colors.ink },
+                    { label: '语法通过', value: counts.passed, color: colors.accent },
+                    { label: '已失效', value: counts.gone, color: colors.danger },
+                    { label: '异常', value: counts.problem, color: colors.danger },
+                    { label: '待检', value: counts.pending, color: colors.secondary },
+                  ].map(item => <View key={item.label} style={styles.metric}>
+                    <Text size={16} style={styles.title} color={item.color}>{item.value}</Text>
+                    <Text size={10} color={colors.secondary}>{item.label}</Text>
+                  </View>)}
+                </View>
+                <Text size={11} color={colors.secondary}>
+                  {candidates.length >= 20 ? '最多显示 20 项 · 仅查语法，不试播' : '仅查语法，不试播'}
+                </Text>
+                <View accessibilityRole="progressbar" accessibilityLabel="音源检测进度"
+                  accessibilityValue={{ min: 0, max: candidates.length, now: candidates.length - counts.pending }}
+                  style={[styles.progress, { backgroundColor: colors.input }]}>
+                  <View style={{ width: `${(candidates.length - counts.pending) * 100 / candidates.length}%`, backgroundColor: colors.accent, height: 3 }} />
+                </View>
+              </View>
+            ) : null}
             <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.body}>
               {mode === 'direct' ? <>
                 <Text size={13} color={colors.secondary}>{t('sonar_source_direct_hint')}</Text>
@@ -259,13 +317,17 @@ export default forwardRef<ScriptImportOnlineType, {}>((props, ref) => {
               </> : <>
                 {(!candidates.length || editingRepo) ? <View style={styles.repo}>
                   <Text size={13} color={colors.secondary}>{t('sonar_source_repo_heading')}</Text>
-                  <Input size={13} autoCorrect={false} autoCapitalize="none" keyboardType="url" accessibilityLabel={t('sonar_source_repo_label')} placeholder={t('sonar_source_repo_label')}
-                    value={repository} editable={!busy} onChangeText={value => { setRepository(value); setCandidates([]) }} style={[styles.input, { backgroundColor: colors.input }]} />
+                  <Input size={13} autoCorrect={false} autoCapitalize="none" keyboardType="url" accessibilityLabel={t('sonar_source_repo_label')} placeholder="仓库地址或 owner/repo"
+                    value={repository} editable={!busy} onChangeText={value => { ++addressEpoch.current; setRepository(value); setCandidates([]); setResults({}); setError(''); setNotice('') }} style={[styles.input, { backgroundColor: colors.input }]} />
                   <View style={styles.misc}>
                     <Input size={13} autoCorrect={false} autoCapitalize="none" accessibilityLabel={t('sonar_source_repo_branch')} placeholder={t('sonar_source_repo_branch_hint')}
-                      value={branch} editable={!busy} onChangeText={value => { setBranch(value); setCandidates([]) }} style={[styles.input, styles.shortInput, { backgroundColor: colors.input }]} />
+                      value={branch} editable={!busy} onChangeText={value => { ++addressEpoch.current; setBranch(value); setCandidates([]); setResults({}); setError(''); setNotice('') }} style={[styles.input, styles.shortInput, { backgroundColor: colors.input }]} />
                     <Input size={13} autoCorrect={false} autoCapitalize="none" accessibilityLabel={t('sonar_source_repo_dir')} placeholder={t('sonar_source_repo_dir_hint')}
-                      value={directory} editable={!busy} onChangeText={value => { setDirectory(value); setCandidates([]) }} style={[styles.input, styles.shortInput, { backgroundColor: colors.input }]} />
+                      value={directory} editable={!busy} onChangeText={value => { ++addressEpoch.current; setDirectory(value); setCandidates([]); setResults({}); setError(''); setNotice('') }} style={[styles.input, styles.shortInput, { backgroundColor: colors.input }]} />
+                  </View>
+                  <View style={styles.misc}>
+                    <SourceButton label="保存目录" kind="quiet" disabled={busy || savingAddress} onPress={() => { void saveCatalog(false) }} />
+                    <SourceButton label="清除已存地址" kind="quiet" disabled={busy || savingAddress} onPress={() => { void saveCatalog(true) }} />
                   </View>
                 </View> : <SourceButton label="更改目录" kind="quiet" disabled={busy} onPress={() => { setEditingRepo(true); setError(''); setNotice('') }} />}
                 {shown.map(item => {
@@ -287,19 +349,6 @@ export default forwardRef<ScriptImportOnlineType, {}>((props, ref) => {
               </>}
             </ScrollView>
             <View testID="source-online-footer" style={[styles.footer, { borderColor: colors.line }]}>
-              {mode === 'repo' && candidates.length ? <>
-                <Text size={12} color={colors.secondary} accessibilityLabel={`总数 ${candidates.length}`} style={styles.countTitle}>目录音源检测 · 总数 {candidates.length}</Text>
-                <View style={styles.metrics}>
-                  <Text size={12} color={colors.accent}>格式通过 {counts.passed}</Text>
-                  <Text size={12} color={colors.danger}>已失效 {counts.gone}</Text>
-                  <Text size={12} color={colors.secondary}>异常 {counts.problem}</Text>
-                  <Text size={12} color={colors.secondary}>待检 {counts.pending}</Text>
-                </View>
-                <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: candidates.length, now: candidates.length - counts.pending }}
-                  style={[styles.progress, { backgroundColor: colors.input }]}>
-                  <View style={{ width: `${(candidates.length - counts.pending) * 100 / candidates.length}%`, backgroundColor: colors.accent, height: 3 }} />
-                </View>
-              </> : null}
               {error ? <Text size={13} accessibilityLiveRegion="polite" color={colors.danger}>{error}</Text> : null}
               {notice ? <Text size={12} accessibilityLiveRegion="polite" color={colors.secondary}>{notice}</Text> : null}
               <View style={styles.actions}>
@@ -307,10 +356,15 @@ export default forwardRef<ScriptImportOnlineType, {}>((props, ref) => {
                 {mode === 'direct' ? <>
                   <SourceButton label="检查链接" kind={checked.current ? 'soft' : 'primary'} disabled={busy || savingAddress} onPress={() => submit(false)} />
                   <SourceButton label={t('user_api_btn_import')} kind={checked.current ? 'primary' : 'soft'} disabled={busy || savingAddress} onPress={() => submit(true)} />
-                </> : batch ? (
+                </> : loadingCatalog ? (
+                  <SourceButton label="停止拉取" kind="danger" onPress={stopCatalog} />
+                ) : batch ? (
                   <SourceButton label="停止检测" kind="danger" onPress={stopBatch} />
                 ) : candidates.length && !editingRepo ? (
-                  <SourceButton label="开始检测" kind="primary" disabled={busy || savingAddress} onPress={checkBatch} />
+                  <>
+                    <SourceButton label="重新拉取" kind="soft" disabled={busy || savingAddress} onPress={refreshCatalog} />
+                    <SourceButton label="开始检测" kind="primary" disabled={busy || savingAddress} onPress={checkBatch} />
+                  </>
                 ) : (
                   <SourceButton label={t('sonar_source_repo_refresh')} kind="primary" disabled={busy || savingAddress} onPress={refreshCatalog} />
                 )}
@@ -338,8 +392,9 @@ const styles = StyleSheet.create({
   entry: { borderWidth: StyleSheet.hairlineWidth, borderRadius: headerControlMetrics.radius, paddingHorizontal: 10, paddingTop: 7, gap: 3 },
   entryActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 },
   footer: { paddingHorizontal: 14, paddingTop: 7, paddingBottom: 4, borderTopWidth: StyleSheet.hairlineWidth, gap: 5 },
-  countTitle: { fontWeight: '600' },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 8, rowGap: 3 },
+  summary: { paddingHorizontal: 12, paddingVertical: 8, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  metric: { flexGrow: 1, flexShrink: 1, minWidth: 42, alignItems: 'center', gap: 2 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 4, rowGap: 3 },
   progress: { borderRadius: 2, height: 3, overflow: 'hidden' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 },
 })

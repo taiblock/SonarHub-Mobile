@@ -98,7 +98,12 @@ test('legacy, adaptive and monochrome icons have valid size and resource referen
     }
   }
   assert.match(read(res + 'drawable/ic_launcher_foreground.xml'), /@drawable\/sonar_launcher_art/)
-  assert.match(read(res + 'drawable/ic_launcher_mono.xml'), /#FFFFFF/)
+  assert.match(read(res + 'drawable/ic_launcher_mono.xml'), /@drawable\/sonar_launcher_mono/)
+  const mono = readFileSync(res + 'drawable-nodpi/sonar_launcher_mono.png')
+  assert.equal(mono.toString('hex', 0, 8), '89504e470d0a1a0a')
+  assert.equal(mono.readUInt32BE(16), 432)
+  assert.equal(mono.readUInt32BE(20), 432)
+  assert.equal(mono[25], 6) // RGBA for Android's monochrome tint mask.
 })
 
 test('the player placeholder is exactly two seconds of original zero PCM', () => {
